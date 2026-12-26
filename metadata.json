@@ -1,0 +1,6 @@
+{
+  "name": "TTS+Voice Studio Pro+AI",
+  "description": "Neural text-to-speech studio with presets, multi-speaker dialogue lab, project timeline mixer, voice directory, and synchronized SRT/VTT subtitles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "A user's synced TTS Studio project metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Project display title." },
+        "lineCount": { "type": "integer", "description": "Number of script lines in the project." },
+        "durationMs": { "type": "integer", "description": "Duration of the last rendered mix in ms." },
+        "speakerGainsJson": { "type": "string", "description": "JSON map of speaker name to gain in dB." },
+        "linesJson": { "type": "string", "description": "JSON array of timeline lines with embedded emotion and EQ/IR mastering stage configs." },
+        "rulesJson": { "type": "string", "description": "JSON array of pronunciation override rules." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "lineCount", "durationMs", "speakerGainsJson", "linesJson", "rulesJson", "createdAt", "updatedAt"]
+    },
+    "CloudPreset": {
+      "title": "CloudPreset",
+      "description": "A user's custom voice tuning preset synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Preset display name." },
+        "description": { "type": "string", "description": "Optional preset description." },
+        "voiceId": { "type": "string", "description": "Preferred Android TTS voice ID." },
+        "preferredLocale": { "type": "string", "description": "Preferred BCP-47 locale tag." },
+        "ratePercent": { "type": "integer", "description": "Speech rate offset (-50..100)." },
+        "pitchPercent": { "type": "integer", "description": "Pitch offset (-50..50)." },
+        "volumePercent": { "type": "integer", "description": "Volume offset (-50..50)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "description", "voiceId", "preferredLocale", "ratePercent", "pitchPercent", "volumePercent", "createdAt", "updatedAt"]
+    },
+    "TranscriptRecord": {
+      "title": "TranscriptRecord",
+      "description": "Saved Gemini audio transcription output.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Source filename or recording title." },
+        "mimeType": { "type": "string", "description": "MIME type of the transcribed audio." },
+        "transcriptText": { "type": "string", "description": "Transcribed text returned by Gemini." },
+        "durationMs": { "type": "integer", "description": "Optional audio duration in ms." },
+        "modelId": { "type": "string", "description": "Model used for transcription." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "mimeType", "transcriptText", "durationMs", "modelId", "createdAt", "updatedAt"]
+    },
+    "MusicTrackRecord": {
+      "title": "MusicTrackRecord",
+      "description": "Metadata for a generated Lyria music track.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Track title." },
+        "prompt": { "type": "string", "description": "Music generation prompt." },
+        "modelId": { "type": "string", "description": "Lyria model identifier used." },
+        "mimeType": { "type": "string", "description": "Audio MIME type." },
+        "durationMs": { "type": "integer", "description": "Generated audio duration in ms." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "prompt", "modelId", "mimeType", "durationMs", "createdAt", "updatedAt"]
+    },
+    "SynthesisHistoryRecord": {
+      "title": "SynthesisHistoryRecord",
+      "description": "Synced TTS Studio render history metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Render title." },
+        "textPreview": { "type": "string", "description": "Preview snippet of synthesized text." },
+        "voiceLabel": { "type": "string", "description": "Voice or speaker summary." },
+        "mode": { "type": "string", "enum": ["single", "dialogue", "project"], "description": "Studio mode." },
+        "durationMs": { "type": "integer", "description": "Audio duration in ms." },
+        "wordCount": { "type": "integer", "description": "Word count of script." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "textPreview", "voiceLabel", "mode", "durationMs", "wordCount", "createdAt", "updatedAt"]
+    },
+    "CloudVoiceEmbedding": {
+      "title": "CloudVoiceEmbedding",
+      "description": "Serialized 16-band neural voice embedding profile synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "label": { "type": "string", "description": "Display label for the voice profile." },
+        "embeddingHash": { "type": "string", "description": "Short fingerprint hash of the embedding vector." },
+        "qualityScore": { "type": "integer", "description": "Sample quality score (0..100)." },
+        "profileJson": { "type": "string", "description": "Serialized VoiceEmbeddingProfile JSON (no raw audio bytes)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "label", "embeddingHash", "qualityScore", "profileJson", "createdAt", "updatedAt"]
+    },
+    "CloudSpeakerModel": {
+      "title": "CloudSpeakerModel",
+      "description": "Custom few-shot adapted speaker model synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Custom speaker model name." },
+        "similarityScore": { "type": "integer", "description": "Cosine spectral similarity score (0..100)." },
+        "sampleCount": { "type": "integer", "description": "Number of reference clips used for training." },
+        "version": { "type": "integer", "description": "Incremental fine-tune version counter." },
+        "modelJson": { "type": "string", "description": "Serialized ClonedSpeakerModel JSON (no raw audio bytes)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "similarityScore", "sampleCount", "version", "modelJson", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProject" },
+      "description": "User-owned TTS Studio projects and timelines synced across devices."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/CloudPreset" },
+      "description": "User-owned custom voice presets synced across devices."
+    },
+    "/users/{userId}/transcripts/{transcriptId}": {
+      "schema": { "$ref": "#/entities/TranscriptRecord" },
+      "description": "User-owned Gemini audio transcriptions."
+    },
+    "/users/{userId}/musicTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MusicTrackRecord" },
+      "description": "User-owned Lyria generated music metadata."
+    },
+    "/users/{userId}/history/{itemId}": {
+      "schema": { "$ref": "#/entities/SynthesisHistoryRecord" },
+      "description": "User-owned synthesis render history metadata."
+    },
+    "/users/{userId}/embeddings/{embeddingId}": {
+      "schema": { "$ref": "#/entities/CloudVoiceEmbedding" },
+      "description": "User-owned voice embedding profile vectors synced across devices."
+    },
+    "/users/{userId}/speakerModels/{modelId}": {
+      "schema": { "$ref": "#/entities/CloudSpeakerModel" },
+      "description": "User-owned trained custom speaker models synced across devices."
+    }
+  }
+}
