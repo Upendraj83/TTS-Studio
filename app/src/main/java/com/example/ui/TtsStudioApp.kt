@@ -96,31 +96,13 @@ import com.example.ui.components.MidRollPromoSheet
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.OnboardingTourDialog
 import com.example.ui.components.PlatformExportSheet
-import com.example.ui.components.PlosiveDeBreathSheet
 import com.example.ui.components.PodcastExportSheet
 import com.example.ui.components.PronunciationTestBenchSheet
 import com.example.ui.components.PublishingKitSheet
-import com.example.ui.components.ReleaseChecklistSheet
 import com.example.ui.components.RetentionCheckerSheet
-import com.example.ui.components.ScriptDiffSheet
 import com.example.ui.components.ScriptDoctorSheet
 import com.example.ui.components.ScriptQualitySheet
 import com.example.ui.components.ScriptVaultSheet
-import com.example.ui.components.AbCompareSheet
-import com.example.ui.components.ActorCueCardSheet
-import com.example.ui.components.AudienceEngagementSheet
-import com.example.ui.components.AudioWatermarkSheet
-import com.example.ui.components.AutoDuckingSheet
-import com.example.ui.components.BleepMaskSheet
-import com.example.ui.components.LoudnessAuditSheet
-import com.example.ui.components.PromoPostPackSheet
-import com.example.ui.components.ReadTimeSheet
-import com.example.ui.components.RoomToneSheet
-import com.example.ui.components.SfxCuePlannerSheet
-import com.example.ui.components.SponsorWriterSheet
-import com.example.ui.components.StereoPanSheet
-import com.example.ui.components.SubtitleEditorSheet
-import com.example.ui.components.VoiceMemoSheet
 import com.example.ui.components.SeriesContinuitySheet
 import com.example.ui.components.SpeakingPaceHeatmapSheet
 import com.example.ui.components.StoryIdeaSheet
@@ -133,11 +115,9 @@ import com.example.ui.components.VoiceCompareSheet
 import com.example.ui.components.VoiceContrastSheet
 import com.example.ui.screens.AiLabMode
 import com.example.ui.screens.AiLabScreen
-import com.example.ui.screens.DialogueLabScreen
 import com.example.ui.screens.HelpScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.ProjectsScreen
-import com.example.ui.screens.SingleStudioScreen
 import com.example.ui.screens.VoicesScreen
 import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.VioletAccent
@@ -168,14 +148,12 @@ fun TtsStudioApp(
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
     val singleState by viewModel.singleState.collectAsStateWithLifecycle()
     val dialogueState by viewModel.dialogueState.collectAsStateWithLifecycle()
-    val allPresets by viewModel.allPresets.collectAsStateWithLifecycle()
     val historyItems by viewModel.historyItems.collectAsStateWithLifecycle()
     val activeAuditionKey by viewModel.activeAuditionKey.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val favoriteProfileIds by viewModel.favoriteProfileIds.collectAsStateWithLifecycle()
     val savedSpeakerModels by viewModel.savedSpeakerModels.collectAsStateWithLifecycle()
     val globalPronunciationRules by viewModel.globalPronunciationRules.collectAsStateWithLifecycle()
-    val customSounds by viewModel.customSounds.collectAsStateWithLifecycle()
     val customCharacters by viewModel.customCharacters.collectAsStateWithLifecycle()
     val favoriteHistoryIds by viewModel.favoriteHistoryIds.collectAsStateWithLifecycle()
     val mySeriesTemplates by viewModel.mySeriesTemplates.collectAsStateWithLifecycle()
@@ -195,108 +173,15 @@ fun TtsStudioApp(
     val pollState by viewModel.pollState.collectAsStateWithLifecycle()
     val retentionState by viewModel.retentionState.collectAsStateWithLifecycle()
     val isAdjustingTempo by viewModel.isAdjustingTempo.collectAsStateWithLifecycle()
-    val sfxCueState by viewModel.sfxCueState.collectAsStateWithLifecycle()
-    val sponsorWriterState by viewModel.sponsorWriterState.collectAsStateWithLifecycle()
-    val isRenderingStereo by viewModel.isRenderingStereo.collectAsStateWithLifecycle()
-    val lastStereoPath by viewModel.lastStereoPath.collectAsStateWithLifecycle()
-    val isCleaningPlosives by viewModel.isCleaningPlosives.collectAsStateWithLifecycle()
-    val lastPlosiveStats by viewModel.lastPlosiveStats.collectAsStateWithLifecycle()
-    val releasePlans by viewModel.releasePlans.collectAsStateWithLifecycle()
-    val singleBaselineScript by viewModel.singleBaselineScript.collectAsStateWithLifecycle()
-    val dialogueBaselineScript by viewModel.dialogueBaselineScript.collectAsStateWithLifecycle()
-    val promoPostState by viewModel.promoPostState.collectAsStateWithLifecycle()
-    val isApplyingRoomTone by viewModel.isApplyingRoomTone.collectAsStateWithLifecycle()
-    val audienceEngagementState by viewModel.audienceEngagementState.collectAsStateWithLifecycle()
-    val isApplyingDucking by viewModel.isApplyingDucking.collectAsStateWithLifecycle()
-    val isApplyingBleepMasks by viewModel.isApplyingBleepMasks.collectAsStateWithLifecycle()
-    val isApplyingWatermark by viewModel.isApplyingWatermark.collectAsStateWithLifecycle()
-    val singleRawSnapshotPath by viewModel.singleRawSnapshotPath.collectAsStateWithLifecycle()
-    val dialogueRawSnapshotPath by viewModel.dialogueRawSnapshotPath.collectAsStateWithLifecycle()
-    val voiceMemos by viewModel.voiceMemos.collectAsStateWithLifecycle()
+    val legacySheets = rememberLegacySheetState()
+    val extSheets = rememberExtendedSheetState()
     val rootSceneVideoState by viewModel.sceneVideoState.collectAsStateWithLifecycle()
-    val canUndoDialogue by viewModel.canUndoDialogue.collectAsStateWithLifecycle()
-    val canRedoDialogue by viewModel.canRedoDialogue.collectAsStateWithLifecycle()
     val exportedVideos by viewModel.exportedVideos.collectAsStateWithLifecycle()
     val showOnboardingTour by viewModel.showOnboardingTour.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var overflowExpanded by remember { mutableStateOf(false) }
     var showDramaQuickDrawer by remember { mutableStateOf(false) }
-    var showScriptVault by remember { mutableStateOf(false) }
-    var vaultIsDialogue by remember { mutableStateOf(false) }
-    var showChapterSplitter by remember { mutableStateOf(false) }
-    var splitterInitialText by remember { mutableStateOf("") }
-    var showVoiceCompare by remember { mutableStateOf(false) }
-    var compareInitialSample by remember { mutableStateOf("") }
-    var showTrailerBuilder by remember { mutableStateOf(false) }
-    var trailerInitialStory by remember { mutableStateOf("") }
     var showStudioBackup by remember { mutableStateOf(false) }
-    var showScriptDoctor by remember { mutableStateOf(false) }
-    var doctorIsDialogue by remember { mutableStateOf(false) }
-    var showCastSheet by remember { mutableStateOf(false) }
-    var showStoryIdeas by remember { mutableStateOf(false) }
-    var showCueTimeline by remember { mutableStateOf(false) }
-    var showMicCheck by remember { mutableStateOf(false) }
-    var showContinuitySheet by remember { mutableStateOf(false) }
-    var showVoiceContrast by remember { mutableStateOf(false) }
-    var showCommentReply by remember { mutableStateOf(false) }
-    var showPronTest by remember { mutableStateOf(false) }
-    var showPaceHeatmap by remember { mutableStateOf(false) }
-    var paceIsDialogue by remember { mutableStateOf(false) }
-    var showTitleScorer by remember { mutableStateOf(false) }
-    var scorerIsDialogue by remember { mutableStateOf(false) }
-    var showMidRollPromo by remember { mutableStateOf(false) }
-    var midRollIsDialogue by remember { mutableStateOf(false) }
-    var showBumperStitcher by remember { mutableStateOf(false) }
-    var bumperIsDialogue by remember { mutableStateOf(false) }
-    var platformExportPayload by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var showScriptQuality by remember { mutableStateOf(false) }
-    var qualityIsDialogue by remember { mutableStateOf(false) }
-    var showThumbnailStudio by remember { mutableStateOf(false) }
-    var showCommunityPolls by remember { mutableStateOf(false) }
-    var pollsIsDialogue by remember { mutableStateOf(false) }
-    var showRetentionChecker by remember { mutableStateOf(false) }
-    var retentionIsDialogue by remember { mutableStateOf(false) }
-    var showTempoAdjuster by remember { mutableStateOf(false) }
-    var tempoIsDialogue by remember { mutableStateOf(false) }
-    var showStereoPan by remember { mutableStateOf(false) }
-    var stereoIsDialogue by remember { mutableStateOf(false) }
-    var showPlosiveDeBreath by remember { mutableStateOf(false) }
-    var plosiveIsDialogue by remember { mutableStateOf(false) }
-    var showScriptDiff by remember { mutableStateOf(false) }
-    var diffIsDialogue by remember { mutableStateOf(false) }
-    var showReleaseChecklist by remember { mutableStateOf(false) }
-    var showSfxCuePlanner by remember { mutableStateOf(false) }
-    var cuePlannerIsDialogue by remember { mutableStateOf(false) }
-    var showSponsorWriter by remember { mutableStateOf(false) }
-    var sponsorIsDialogue by remember { mutableStateOf(false) }
-    var showSubtitleEditor by remember { mutableStateOf(false) }
-    var subtitleIsDialogue by remember { mutableStateOf(false) }
-    var showLoudnessAudit by remember { mutableStateOf(false) }
-    var loudnessIsDialogue by remember { mutableStateOf(false) }
-    var showRoomTone by remember { mutableStateOf(false) }
-    var roomToneIsDialogue by remember { mutableStateOf(false) }
-    var showVoiceMemos by remember { mutableStateOf(false) }
-    var showPromoPostPack by remember { mutableStateOf(false) }
-    var promoPackIsDialogue by remember { mutableStateOf(false) }
-    var showActorCueCard by remember { mutableStateOf(false) }
-    var cueCardIsDialogue by remember { mutableStateOf(false) }
-    var showAbCompare by remember { mutableStateOf(false) }
-    var abIsDialogue by remember { mutableStateOf(false) }
-    var showAutoDucking by remember { mutableStateOf(false) }
-    var duckIsDialogue by remember { mutableStateOf(false) }
-    var showBleepMask by remember { mutableStateOf(false) }
-    var bleepIsDialogue by remember { mutableStateOf(false) }
-    var showReadTime by remember { mutableStateOf(false) }
-    var readTimeIsDialogue by remember { mutableStateOf(false) }
-    var showWatermark by remember { mutableStateOf(false) }
-    var watermarkIsDialogue by remember { mutableStateOf(false) }
-    var showAudienceQuiz by remember { mutableStateOf(false) }
-    var audienceIsDialogue by remember { mutableStateOf(false) }
-    var pendingMidRollText by remember { mutableStateOf<String?>(null) }
-    var trimmerPayload by remember { mutableStateOf<Triple<String, String, Long>?>(null) }
-    var podcastExportPayload by remember {
-        mutableStateOf<Triple<String, String, Pair<Long, List<com.example.engine.SubtitleCue>>>?>(null)
-    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -599,402 +484,16 @@ fun TtsStudioApp(
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         Crossfade(targetState = selectedTab, label = "tabTransition") { tab ->
                             when (tab) {
-                                StudioTab.STUDIO -> SingleStudioScreen(
-                                    state = singleState,
-                                    presets = allPresets,
-                                    voices = voices,
-                                    playback = playback,
-                                    onTextChange = viewModel::updateSingleText,
-                                    onApplyPreset = viewModel::applyPreset,
-                                    onSelectVoice = { viewModel.selectSingleVoice(it) },
-                                    onAuditionVoice = { viewModel.auditionVoice(it) },
-                                    onRateChange = viewModel::updateSingleRate,
-                                    onPitchChange = viewModel::updateSinglePitch,
-                                    onVolumeChange = viewModel::updateSingleVolume,
-                                    onSynthesize = viewModel::synthesizeSingle,
-                                    onSavePreset = viewModel::saveCurrentAsPreset,
-                                    onDeletePreset = viewModel::deleteCustomPreset,
-                                    onUpdatePreset = viewModel::updateCustomPreset,
-                                    onDuplicatePreset = viewModel::duplicateCustomPreset,
-                                    onImportPresetCode = viewModel::importPresetFromShareCode,
-                                    onSelectMasteringPreset = viewModel::selectSingleMasteringPreset,
-                                    onSelectLoudnessTarget = viewModel::selectSingleLoudnessTarget,
-                                    onImportScriptUri = viewModel::importSingleScriptUri,
-                                    onAiGenerateScript = viewModel::aiGenerateSingleScript,
-                                    onAiRewriteScript = viewModel::aiRewriteSingleScript,
-                                    onAiTranslateScript = viewModel::aiTranslateSingleScript,
-                                    onSendToProject = viewModel::sendSingleScriptToProject,
-                                    onShareM4a = { path, title -> viewModel.shareAsM4a(context, path, title) },
-                                    onTogglePlay = { viewModel.player.togglePlay(it) },
-                                    onSeek = viewModel.player::seekToFraction,
-                                    onCycleSpeed = viewModel.player::cyclePlaybackSpeed,
-                                    onToggleLoop = viewModel.player::toggleLoop,
-                                    onNotify = viewModel::notify,
-                                    clonedModels = savedSpeakerModels,
-                                    onSelectCloneModel = viewModel::selectSingleCloneModel,
-                                    onApplyCleanup = viewModel::applySingleAudioCleanup,
-                                    onAutoTrimSilence = viewModel::autoTrimSingleAudioSilence,
-                                    onRestoreOriginalAudio = viewModel::restoreOriginalSingleAudio,
-                                    onEmotionConfigChange = viewModel::updateSingleEmotionConfig,
-                                    onSendToScenesMp4 = viewModel::sendStudioToScenesMp4,
-                                    globalPronunciationRules = globalPronunciationRules,
-                                    onAddGlobalRule = viewModel::addGlobalPronunciationRule,
-                                    onDeleteGlobalRule = viewModel::deleteGlobalPronunciationRule,
-                                    onUpdateGlobalRule = viewModel::updateGlobalPronunciationRule,
-                                    onImportGlobalRulesJson = viewModel::importGlobalPronunciationRulesJson,
-                                    onAddStarterGlobalRules = viewModel::addStarterGlobalPronunciationRules,
-                                    onAddBanglaPack = viewModel::addBanglaPronunciationPack,
-                                    onSelectAcousticFilter = viewModel::updateSingleAcousticFilter,
-                                    onSelectVoiceMorph = viewModel::updateSingleVoiceMorph,
-                                    onPolishPacing = viewModel::polishSinglePacing,
-                                    onConvertNumbers = viewModel::convertSingleBanglaNumbers,
-                                    onOpenVoiceCompare = {
-                                        compareInitialSample = singleState.text
-                                        showVoiceCompare = true
-                                    },
-                                    onOpenTrailerBuilder = {
-                                        trailerInitialStory = singleState.text
-                                        showTrailerBuilder = true
-                                    },
-                                    onOpenScriptVault = {
-                                        vaultIsDialogue = false
-                                        showScriptVault = true
-                                    },
-                                    onOpenChapterSplitter = {
-                                        splitterInitialText = singleState.text
-                                        showChapterSplitter = true
-                                    },
-                                    onOpenScriptDoctor = {
-                                        doctorIsDialogue = false
-                                        showScriptDoctor = true
-                                    },
-                                    onOpenStoryIdeas = { showStoryIdeas = true },
-                                    onOpenMicCheck = { showMicCheck = true },
-                                    onOpenContinuityMemory = { showContinuitySheet = true },
-                                    onOpenCommentReply = { showCommentReply = true },
-                                    onOpenPronunciationTest = { showPronTest = true },
-                                    onApplyFadeAndTail = { viewModel.applySingleFadeAndTail() },
-                                    onOpenClipTrimmer = { title, path, dur ->
-                                        trimmerPayload = Triple(title, path, dur)
-                                    },
-                                    onCompactSilenceGaps = { viewModel.compactSingleSilenceGaps() },
-                                    onOpenPaceHeatmap = {
-                                        paceIsDialogue = false
-                                        showPaceHeatmap = true
-                                    },
-                                    onOpenTitleScorer = {
-                                        scorerIsDialogue = false
-                                        showTitleScorer = true
-                                    },
-                                    onOpenMidRollPromo = {
-                                        midRollIsDialogue = false
-                                        showMidRollPromo = true
-                                    },
-                                    onOpenBumperStitcher = {
-                                        bumperIsDialogue = false
-                                        showBumperStitcher = true
-                                    },
-                                    onOpenPlatformExport = { title, path ->
-                                        platformExportPayload = title to path
-                                    },
-                                    onOpenScriptQuality = {
-                                        qualityIsDialogue = false
-                                        showScriptQuality = true
-                                    },
-                                    onOpenThumbnailStudio = { showThumbnailStudio = true },
-                                    onOpenCommunityPolls = {
-                                        pollsIsDialogue = false
-                                        showCommunityPolls = true
-                                    },
-                                    onOpenRetentionChecker = {
-                                        retentionIsDialogue = false
-                                        showRetentionChecker = true
-                                    },
-                                    onOpenTempoAdjuster = {
-                                        tempoIsDialogue = false
-                                        showTempoAdjuster = true
-                                    },
-                                    onOpenStereoPan = {
-                                        stereoIsDialogue = false
-                                        showStereoPan = true
-                                    },
-                                    onOpenPlosiveDeBreath = {
-                                        plosiveIsDialogue = false
-                                        showPlosiveDeBreath = true
-                                    },
-                                    onOpenScriptDiff = {
-                                        if (singleBaselineScript.isEmpty()) viewModel.pinScriptBaseline(singleState.text, false)
-                                        diffIsDialogue = false
-                                        showScriptDiff = true
-                                    },
-                                    onOpenReleaseChecklist = { showReleaseChecklist = true },
-                                    onOpenSfxCuePlanner = {
-                                        cuePlannerIsDialogue = false
-                                        showSfxCuePlanner = true
-                                    },
-                                    onOpenSponsorWriter = {
-                                        sponsorIsDialogue = false
-                                        showSponsorWriter = true
-                                    },
-                                    onOpenSubtitleEditor = {
-                                        subtitleIsDialogue = false
-                                        showSubtitleEditor = true
-                                    },
-                                    onOpenLoudnessAudit = {
-                                        loudnessIsDialogue = false
-                                        showLoudnessAudit = true
-                                    },
-                                    onOpenRoomTone = {
-                                        roomToneIsDialogue = false
-                                        showRoomTone = true
-                                    },
-                                    onOpenVoiceMemos = { showVoiceMemos = true },
-                                    onOpenPromoPostPack = {
-                                        promoPackIsDialogue = false
-                                        showPromoPostPack = true
-                                    },
-                                    onOpenActorCueCard = {
-                                        cueCardIsDialogue = false
-                                        showActorCueCard = true
-                                    },
-                                    onOpenAbCompare = {
-                                        abIsDialogue = false
-                                        showAbCompare = true
-                                    },
-                                    onOpenAutoDucking = {
-                                        duckIsDialogue = false
-                                        showAutoDucking = true
-                                    },
-                                    onOpenBleepMask = {
-                                        bleepIsDialogue = false
-                                        showBleepMask = true
-                                    },
-                                    onOpenReadTime = {
-                                        readTimeIsDialogue = false
-                                        showReadTime = true
-                                    },
-                                    onOpenWatermark = {
-                                        watermarkIsDialogue = false
-                                        showWatermark = true
-                                    },
-                                    onOpenAudienceQuiz = {
-                                        audienceIsDialogue = false
-                                        showAudienceQuiz = true
-                                    },
-                                    onOpenPodcastExport = { title, path, dur, cues ->
-                                        podcastExportPayload = Triple(title, path, dur to cues)
-                                    },
-                                    onApplyProMasteringChain = viewModel::applySingleProMasteringChain,
-                                    onAiConvertDialect = viewModel::aiConvertSingleDialect,
+                                StudioTab.STUDIO -> SingleStudioTabRoute(
+                                    viewModel = viewModel,
+                                    legacySheets = legacySheets,
+                                    extSheets = extSheets,
                                 )
 
-                                StudioTab.DIALOGUE -> DialogueLabScreen(
-                                    state = dialogueState,
-                                    voices = voices,
-                                    presets = allPresets,
-                                    defaultVoiceId = singleState.selectedVoiceId,
-                                    playback = playback,
-                                    onScriptChange = viewModel::updateDialogueScript,
-                                    onUpdateTurns = viewModel::updateDialogueTurns,
-                                    onLoadTemplate = viewModel::loadDialogueTemplate,
-                                    onAssignSpeakerPreset = viewModel::assignSpeakerCastPreset,
-                                    onAddSpeaker = viewModel::addDialogueSpeaker,
-                                    onAuditionNeuralProfile = { viewModel.previewVoiceProfile(it) },
-                                    onAuditionCastPreset = viewModel::auditionCastPreset,
-                                    onAuditionVoice = { viewModel.auditionVoice(it) },
-                                    onPreviewTurn = viewModel::previewDialogueTurn,
-                                    onSynthesizeDialogue = viewModel::synthesizeDialogue,
-                                    onSelectMasteringPreset = viewModel::selectDialogueMasteringPreset,
-                                    onSelectLoudnessTarget = viewModel::selectDialogueLoudnessTarget,
-                                    onAiGenerateDialogue = viewModel::aiGenerateDialogueScript,
-                                    onAiRewriteDialogue = viewModel::aiRewriteDialogueScript,
-                                    onAiTranslateDialogue = viewModel::aiTranslateDialogueScript,
-                                    onSaveAsProject = viewModel::saveDialogueAsProject,
-                                    onShareM4a = { path, title -> viewModel.shareAsM4a(context, path, title) },
-                                    onTogglePlay = { viewModel.player.togglePlay(it) },
-                                    onSeek = viewModel.player::seekToFraction,
-                                    onCycleSpeed = viewModel.player::cyclePlaybackSpeed,
-                                    onToggleLoop = viewModel.player::toggleLoop,
-                                    onNotify = viewModel::notify,
-                                    clonedModels = savedSpeakerModels,
-                                    onAssignSpeakerCloneModel = viewModel::assignDialogueSpeakerCloneModel,
-                                    onSendToScenesMp4 = viewModel::sendDialogueToScenesMp4,
-                                    globalPronunciationRules = globalPronunciationRules,
-                                    onAddGlobalRule = viewModel::addGlobalPronunciationRule,
-                                    onDeleteGlobalRule = viewModel::deleteGlobalPronunciationRule,
-                                    onUpdateGlobalRule = viewModel::updateGlobalPronunciationRule,
-                                    onImportGlobalRulesJson = viewModel::importGlobalPronunciationRulesJson,
-                                    onAddStarterGlobalRules = viewModel::addStarterGlobalPronunciationRules,
-                                    onAddBanglaPack = viewModel::addBanglaPronunciationPack,
-                                    onSelectAmbienceBed = viewModel::selectDialogueAmbienceBed,
-                                    onSelectOpeningSting = viewModel::selectDialogueOpeningSting,
-                                    onUpdateAmbienceGain = viewModel::updateDialogueAmbienceGain,
-                                    onPreviewAmbienceBed = viewModel::previewDramaAmbienceBed,
-                                    onPreviewSfxSting = viewModel::previewDramaSfxSting,
-                                    onAiGenerateBdStory = viewModel::aiGenerateBdStory,
-                                    customSounds = customSounds,
-                                    onImportCustomSound = { uri, isAmb ->
-                                        viewModel.importCustomSound(context, uri, isAmb)
-                                    },
-                                    onSelectCustomAmbience = viewModel::selectDialogueCustomAmbience,
-                                    onSelectCustomSfx = viewModel::selectDialogueCustomSfx,
-                                    onPreviewCustomSound = viewModel::previewCustomSound,
-                                    onDeleteCustomSound = viewModel::deleteCustomSound,
-                                    customCharacters = customCharacters,
-                                    canUndo = canUndoDialogue,
-                                    canRedo = canRedoDialogue,
-                                    onUndo = viewModel::undoDialogueEdit,
-                                    onRedo = viewModel::redoDialogueEdit,
-                                    onAutoDirect = viewModel::autoDirectDialogue,
-                                    onAiConvertDialect = viewModel::aiConvertDialogueDialect,
-                                    mySeriesTemplates = mySeriesTemplates,
-                                    onSaveSeriesTemplate = viewModel::saveCurrentAsSeriesTemplate,
-                                    onLoadSeriesTemplate = viewModel::loadSeriesTemplate,
-                                    onDeleteSeriesTemplate = viewModel::deleteSeriesTemplate,
-                                    onOpenPublishingKit = viewModel::openPublishingKit,
-                                    onPolishPacing = viewModel::polishDialoguePacing,
-                                    onConvertNumbers = viewModel::convertDialogueBanglaNumbers,
-                                    onOpenVoiceCompare = {
-                                        compareInitialSample = singleState.text
-                                        showVoiceCompare = true
-                                    },
-                                    onOpenTrailerBuilder = {
-                                        trailerInitialStory = dialogueState.script
-                                        showTrailerBuilder = true
-                                    },
-                                    onOpenScriptVault = {
-                                        vaultIsDialogue = true
-                                        showScriptVault = true
-                                    },
-                                    onOpenChapterSplitter = {
-                                        splitterInitialText = dialogueState.script
-                                        showChapterSplitter = true
-                                    },
-                                    onOpenScriptDoctor = {
-                                        doctorIsDialogue = true
-                                        showScriptDoctor = true
-                                    },
-                                    onOpenCastSheet = { showCastSheet = true },
-                                    onOpenStoryIdeas = { showStoryIdeas = true },
-                                    onOpenCueTimeline = { showCueTimeline = true },
-                                    onOpenMicCheck = { showMicCheck = true },
-                                    onOpenContinuityMemory = { showContinuitySheet = true },
-                                    onOpenVoiceContrast = { showVoiceContrast = true },
-                                    onOpenCommentReply = { showCommentReply = true },
-                                    onOpenPronunciationTest = { showPronTest = true },
-                                    onApplyFadeAndTail = { viewModel.applyDialogueFadeAndTail() },
-                                    onOpenClipTrimmer = { title, path, dur ->
-                                        trimmerPayload = Triple(title, path, dur)
-                                    },
-                                    onCompactSilenceGaps = { viewModel.compactDialogueSilenceGaps() },
-                                    onOpenPaceHeatmap = {
-                                        paceIsDialogue = true
-                                        showPaceHeatmap = true
-                                    },
-                                    onOpenTitleScorer = {
-                                        scorerIsDialogue = true
-                                        showTitleScorer = true
-                                    },
-                                    onOpenMidRollPromo = {
-                                        midRollIsDialogue = true
-                                        showMidRollPromo = true
-                                    },
-                                    onOpenBumperStitcher = {
-                                        bumperIsDialogue = true
-                                        showBumperStitcher = true
-                                    },
-                                    onOpenPlatformExport = { title, path ->
-                                        platformExportPayload = title to path
-                                    },
-                                    onOpenScriptQuality = {
-                                        qualityIsDialogue = true
-                                        showScriptQuality = true
-                                    },
-                                    onOpenThumbnailStudio = { showThumbnailStudio = true },
-                                    onOpenCommunityPolls = {
-                                        pollsIsDialogue = true
-                                        showCommunityPolls = true
-                                    },
-                                    onOpenRetentionChecker = {
-                                        retentionIsDialogue = true
-                                        showRetentionChecker = true
-                                    },
-                                    onOpenTempoAdjuster = {
-                                        tempoIsDialogue = true
-                                        showTempoAdjuster = true
-                                    },
-                                    onOpenStereoPan = {
-                                        stereoIsDialogue = true
-                                        showStereoPan = true
-                                    },
-                                    onOpenPlosiveDeBreath = {
-                                        plosiveIsDialogue = true
-                                        showPlosiveDeBreath = true
-                                    },
-                                    onOpenScriptDiff = {
-                                        if (dialogueBaselineScript.isEmpty()) viewModel.pinScriptBaseline(dialogueState.script, true)
-                                        diffIsDialogue = true
-                                        showScriptDiff = true
-                                    },
-                                    onOpenReleaseChecklist = { showReleaseChecklist = true },
-                                    onOpenSfxCuePlanner = {
-                                        cuePlannerIsDialogue = true
-                                        showSfxCuePlanner = true
-                                    },
-                                    onOpenSponsorWriter = {
-                                        sponsorIsDialogue = true
-                                        showSponsorWriter = true
-                                    },
-                                    onOpenSubtitleEditor = {
-                                        subtitleIsDialogue = true
-                                        showSubtitleEditor = true
-                                    },
-                                    onOpenLoudnessAudit = {
-                                        loudnessIsDialogue = true
-                                        showLoudnessAudit = true
-                                    },
-                                    onOpenRoomTone = {
-                                        roomToneIsDialogue = true
-                                        showRoomTone = true
-                                    },
-                                    onOpenVoiceMemos = { showVoiceMemos = true },
-                                    onOpenPromoPostPack = {
-                                        promoPackIsDialogue = true
-                                        showPromoPostPack = true
-                                    },
-                                    onOpenActorCueCard = {
-                                        cueCardIsDialogue = true
-                                        showActorCueCard = true
-                                    },
-                                    onOpenAbCompare = {
-                                        abIsDialogue = true
-                                        showAbCompare = true
-                                    },
-                                    onOpenAutoDucking = {
-                                        duckIsDialogue = true
-                                        showAutoDucking = true
-                                    },
-                                    onOpenBleepMask = {
-                                        bleepIsDialogue = true
-                                        showBleepMask = true
-                                    },
-                                    onOpenReadTime = {
-                                        readTimeIsDialogue = true
-                                        showReadTime = true
-                                    },
-                                    onOpenWatermark = {
-                                        watermarkIsDialogue = true
-                                        showWatermark = true
-                                    },
-                                    onOpenAudienceQuiz = {
-                                        audienceIsDialogue = true
-                                        showAudienceQuiz = true
-                                    },
-                                    onOpenPodcastExport = { title, path, dur, cues ->
-                                        podcastExportPayload = Triple(title, path, dur to cues)
-                                    },
-                                    onApplyProMasteringChain = viewModel::applyDialogueProMasteringChain,
-                                    onInsertSoundboardSting = viewModel::insertSoundboardStingIntoDialogue,
+                                StudioTab.DIALOGUE -> DialogueLabTabRoute(
+                                    viewModel = viewModel,
+                                    legacySheets = legacySheets,
+                                    extSheets = extSheets,
                                 )
 
                                 StudioTab.AI_LAB -> AiLabTabContent(viewModel = viewModel)
@@ -1089,47 +588,47 @@ fun TtsStudioApp(
             onNotify = viewModel::notify,
         )
 
-        if (showScriptVault) {
+        if (legacySheets.showScriptVault) {
             ScriptVaultSheet(
                 items = scriptVaultItems,
-                currentDraftText = if (vaultIsDialogue) dialogueState.script else singleState.text,
-                isDialogueContext = vaultIsDialogue,
+                currentDraftText = if (legacySheets.vaultIsDialogue) dialogueState.script else singleState.text,
+                isDialogueContext = legacySheets.vaultIsDialogue,
                 onSaveItem = viewModel::saveScriptVaultItem,
                 onLoadToStudio = viewModel::loadVaultItemToStudio,
                 onLoadToDialogue = viewModel::loadVaultItemToDialogue,
                 onDeleteItem = viewModel::deleteScriptVaultItem,
-                onDismiss = { showScriptVault = false },
+                onDismiss = { legacySheets.showScriptVault = false },
             )
         }
 
-        if (showChapterSplitter) {
+        if (legacySheets.showChapterSplitter) {
             ChapterSplitterSheet(
-                initialText = splitterInitialText,
+                initialText = legacySheets.splitterInitialText,
                 onSendChapterToStudio = viewModel::loadSplitChapterToStudio,
                 onSendChapterToDialogue = viewModel::loadSplitChapterToDialogue,
                 onSaveAllToVault = viewModel::saveChaptersToVault,
                 onBatchRenderAll = viewModel::startBatchRenderChapters,
-                onDismiss = { showChapterSplitter = false },
+                onDismiss = { legacySheets.showChapterSplitter = false },
             )
         }
 
-        if (showVoiceCompare) {
+        if (legacySheets.showVoiceCompare) {
             VoiceCompareSheet(
                 voices = voices,
-                initialSampleText = compareInitialSample,
+                initialSampleText = legacySheets.compareInitialSample,
                 initialVoiceId = singleState.selectedVoiceId,
                 initialFilter = singleState.acousticFilter,
                 initialMorph = singleState.voiceMorph,
                 isAuditioningSide = voiceCompareBusySide,
                 onAuditionSide = viewModel::auditionVoiceCompare,
                 onApplyPreset = viewModel::applyVoiceComparePreset,
-                onDismiss = { showVoiceCompare = false },
+                onDismiss = { legacySheets.showVoiceCompare = false },
             )
         }
 
-        if (showTrailerBuilder) {
+        if (legacySheets.showTrailerBuilder) {
             TrailerBuilderSheet(
-                initialStory = trailerInitialStory,
+                initialStory = legacySheets.trailerInitialStory,
                 isGenerating = trailerBuilderState.isGenerating,
                 generatedScript = trailerBuilderState.generatedScript,
                 usedModel = trailerBuilderState.usedModel,
@@ -1141,7 +640,7 @@ fun TtsStudioApp(
                     viewModel.saveScriptVaultItem(title, body, category, isDialogue = false)
                 },
                 onNotify = viewModel::notify,
-                onDismiss = { showTrailerBuilder = false },
+                onDismiss = { legacySheets.showTrailerBuilder = false },
             )
         }
 
@@ -1158,26 +657,26 @@ fun TtsStudioApp(
             )
         }
 
-        if (showScriptDoctor) {
-            val activeSource = if (doctorIsDialogue) dialogueState.script else singleState.text
+        if (legacySheets.showScriptDoctor) {
+            val activeSource = if (legacySheets.doctorIsDialogue) dialogueState.script else singleState.text
             ScriptDoctorSheet(
                 sourceScript = activeSource,
-                isDialogueMode = doctorIsDialogue,
+                isDialogueMode = legacySheets.doctorIsDialogue,
                 isAnalyzing = scriptDoctorState.isAnalyzing,
                 result = scriptDoctorState.result,
                 errorMessage = scriptDoctorState.errorMessage,
                 onAnalyze = { targetLabel ->
-                    viewModel.runScriptDoctor(activeSource, targetLabel, doctorIsDialogue)
+                    viewModel.runScriptDoctor(activeSource, targetLabel, legacySheets.doctorIsDialogue)
                 },
                 onApplyScript = { optimized ->
-                    viewModel.applyScriptDoctorResult(optimized, doctorIsDialogue)
+                    viewModel.applyScriptDoctorResult(optimized, legacySheets.doctorIsDialogue)
                 },
                 onNotify = viewModel::notify,
-                onDismiss = { showScriptDoctor = false },
+                onDismiss = { legacySheets.showScriptDoctor = false },
             )
         }
 
-        if (showCastSheet) {
+        if (legacySheets.showCastSheet) {
             val parsedLines = remember(dialogueState.script, singleState.selectedVoiceId, dialogueState.speakerVoices) {
                 TextAnalyzer.parseDialogueScript(
                     scriptText = dialogueState.script,
@@ -1200,11 +699,11 @@ fun TtsStudioApp(
                 ambienceBed = dialogueState.ambienceBed,
                 openingSting = dialogueState.openingSting,
                 onNotify = viewModel::notify,
-                onDismiss = { showCastSheet = false },
+                onDismiss = { legacySheets.showCastSheet = false },
             )
         }
 
-        if (showStoryIdeas) {
+        if (legacySheets.showStoryIdeas) {
             StoryIdeaSheet(
                 isGenerating = storyIdeasState.isGenerating,
                 ideas = storyIdeasState.ideas,
@@ -1221,11 +720,11 @@ fun TtsStudioApp(
                         isDialogue = false,
                     )
                 },
-                onDismiss = { showStoryIdeas = false },
+                onDismiss = { legacySheets.showStoryIdeas = false },
             )
         }
 
-        if (showCueTimeline) {
+        if (legacySheets.showCueTimeline) {
             val parsedLines = remember(dialogueState.script, singleState.selectedVoiceId, dialogueState.speakerVoices) {
                 TextAnalyzer.parseDialogueScript(
                     scriptText = dialogueState.script,
@@ -1237,15 +736,15 @@ fun TtsStudioApp(
                 initialLines = parsedLines,
                 onPreviewSfx = viewModel::previewDramaSfxSting,
                 onApplyTurns = viewModel::updateDialogueTurns,
-                onDismiss = { showCueTimeline = false },
+                onDismiss = { legacySheets.showCueTimeline = false },
             )
         }
 
-        if (showMicCheck) {
-            MicCheckSheet(onDismiss = { showMicCheck = false })
+        if (legacySheets.showMicCheck) {
+            MicCheckSheet(onDismiss = { legacySheets.showMicCheck = false })
         }
 
-        if (showContinuitySheet) {
+        if (legacySheets.showContinuitySheet) {
             val activeSource = if (selectedTab == StudioTab.DIALOGUE) dialogueState.script else singleState.text
             SeriesContinuitySheet(
                 memories = seriesMemories,
@@ -1255,22 +754,22 @@ fun TtsStudioApp(
                 onExtractFromScript = viewModel::extractSeriesContinuityMemory,
                 onContinueNextEpisode = viewModel::continueEpisodeWithMemory,
                 onDeleteMemory = viewModel::deleteSeriesMemory,
-                onDismiss = { showContinuitySheet = false },
+                onDismiss = { legacySheets.showContinuitySheet = false },
             )
         }
 
-        podcastExportPayload?.let { (title, path, durCues) ->
+        legacySheets.podcastExportPayload?.let { (title, path, durCues) ->
             PodcastExportSheet(
                 initialTitle = title,
                 audioPath = path,
                 durationMs = durCues.first,
                 cues = durCues.second,
                 onNotify = viewModel::notify,
-                onDismiss = { podcastExportPayload = null },
+                onDismiss = { legacySheets.podcastExportPayload = null },
             )
         }
 
-        if (showVoiceContrast) {
+        if (legacySheets.showVoiceContrast) {
             val parsedLines = remember(dialogueState.script, singleState.selectedVoiceId, dialogueState.speakerVoices) {
                 TextAnalyzer.parseDialogueScript(
                     scriptText = dialogueState.script,
@@ -1284,13 +783,13 @@ fun TtsStudioApp(
                 onAutoSeparate = { updated ->
                     viewModel.updateDialogueTurns(updated)
                     viewModel.notify("Auto-separated speaker pitch & rate")
-                    showVoiceContrast = false
+                    legacySheets.showVoiceContrast = false
                 },
-                onDismiss = { showVoiceContrast = false },
+                onDismiss = { legacySheets.showVoiceContrast = false },
             )
         }
 
-        if (showCommentReply) {
+        if (legacySheets.showCommentReply) {
             CommentReplySheet(
                 isGenerating = commentReplyState.isGenerating,
                 generatedScript = commentReplyState.generatedScript,
@@ -1299,14 +798,14 @@ fun TtsStudioApp(
                 onGenerate = viewModel::generateCommentReply,
                 onSendToStudio = { script ->
                     viewModel.loadCommentReplyToStudio(script)
-                    showCommentReply = false
+                    legacySheets.showCommentReply = false
                 },
                 onNotify = viewModel::notify,
-                onDismiss = { showCommentReply = false },
+                onDismiss = { legacySheets.showCommentReply = false },
             )
         }
 
-        if (showPronTest) {
+        if (legacySheets.showPronTest) {
             val activeVoiceLocale = remember(voices, singleState.selectedVoiceId) {
                 voices.firstOrNull { it.id == singleState.selectedVoiceId }?.localeTag.orEmpty()
             }
@@ -1314,23 +813,23 @@ fun TtsStudioApp(
                 rules = globalPronunciationRules,
                 voiceLocale = activeVoiceLocale,
                 onSpeakResolvedText = viewModel::speakPronunciationTest,
-                onDismiss = { showPronTest = false },
+                onDismiss = { legacySheets.showPronTest = false },
             )
         }
 
-        trimmerPayload?.let { (title, path, dur) ->
+        legacySheets.trimmerPayload?.let { (title, path, dur) ->
             AudioClipTrimmerSheet(
                 audioPath = path,
                 durationMs = dur,
                 label = title,
                 onNotify = viewModel::notify,
-                onDismiss = { trimmerPayload = null },
+                onDismiss = { legacySheets.trimmerPayload = null },
             )
         }
 
-        if (showPaceHeatmap) {
-            val report = remember(paceIsDialogue, singleState.text, singleState.ratePercent, dialogueState.script, singleState.selectedVoiceId, dialogueState.speakerVoices) {
-                if (paceIsDialogue) {
+        if (legacySheets.showPaceHeatmap) {
+            val report = remember(legacySheets.paceIsDialogue, singleState.text, singleState.ratePercent, dialogueState.script, singleState.selectedVoiceId, dialogueState.speakerVoices) {
+                if (legacySheets.paceIsDialogue) {
                     val lines = TextAnalyzer.parseDialogueScript(
                         scriptText = dialogueState.script,
                         defaultVoiceId = singleState.selectedVoiceId,
@@ -1342,42 +841,42 @@ fun TtsStudioApp(
                 }
             }
             SpeakingPaceHeatmapSheet(
-                title = if (paceIsDialogue) "Dialogue Lab Turns" else "Single Studio Script",
+                title = if (legacySheets.paceIsDialogue) "Dialogue Lab Turns" else "Single Studio Script",
                 report = report,
-                onDismiss = { showPaceHeatmap = false },
+                onDismiss = { legacySheets.showPaceHeatmap = false },
             )
         }
 
-        if (showTitleScorer) {
+        if (legacySheets.showTitleScorer) {
             TitleHookScorerSheet(
                 isScoring = titleScorerState.isScoring,
                 results = titleScorerState.results,
                 usedModel = titleScorerState.usedModel,
                 errorMessage = titleScorerState.errorMessage,
                 onScore = viewModel::scoreTitlesAndHooks,
-                onUseAsHook = { hook -> viewModel.insertHookIntoActiveStudio(hook, scorerIsDialogue) },
+                onUseAsHook = { hook -> viewModel.insertHookIntoActiveStudio(hook, legacySheets.scorerIsDialogue) },
                 onNotify = viewModel::notify,
-                onDismiss = { showTitleScorer = false },
+                onDismiss = { legacySheets.showTitleScorer = false },
             )
         }
 
-        if (showMidRollPromo) {
+        if (legacySheets.showMidRollPromo) {
             MidRollPromoSheet(
-                isDialogueMode = midRollIsDialogue,
-                initialPromoText = pendingMidRollText,
+                isDialogueMode = legacySheets.midRollIsDialogue,
+                initialPromoText = legacySheets.pendingMidRollText,
                 onInsertPromo = { promo, spk, pos, chime ->
-                    viewModel.insertMidRollPromo(promo, spk, pos, chime, midRollIsDialogue)
-                    pendingMidRollText = null
+                    viewModel.insertMidRollPromo(promo, spk, pos, chime, legacySheets.midRollIsDialogue)
+                    legacySheets.pendingMidRollText = null
                 },
                 onDismiss = {
-                    showMidRollPromo = false
-                    pendingMidRollText = null
+                    legacySheets.showMidRollPromo = false
+                    legacySheets.pendingMidRollText = null
                 },
             )
         }
 
-        if (showBumperStitcher) {
-            val hasMaster = if (bumperIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
+        if (legacySheets.showBumperStitcher) {
+            val hasMaster = if (legacySheets.bumperIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
             BumperStitcherSheet(
                 introLabel = bumperState.introLabel,
                 outroLabel = bumperState.outroLabel,
@@ -1389,32 +888,32 @@ fun TtsStudioApp(
                 onPickOutro = viewModel::pickOutroBumper,
                 onClearOutro = viewModel::clearOutroBumper,
                 onPreviewOutro = viewModel::previewOutroBumper,
-                onStitchNow = { xf -> viewModel.stitchBumpersOntoMaster(bumperIsDialogue, xf) },
-                onDismiss = { showBumperStitcher = false },
+                onStitchNow = { xf -> viewModel.stitchBumpersOntoMaster(legacySheets.bumperIsDialogue, xf) },
+                onDismiss = { legacySheets.showBumperStitcher = false },
             )
         }
 
-        platformExportPayload?.let { (title, path) ->
+        legacySheets.platformExportPayload?.let { (title, path) ->
             PlatformExportSheet(
                 sourceAudioPath = path,
                 baseTitle = title,
                 onNotify = viewModel::notify,
-                onDismiss = { platformExportPayload = null },
+                onDismiss = { legacySheets.platformExportPayload = null },
             )
         }
 
-        if (showScriptQuality) {
-            val activeRaw = if (qualityIsDialogue) dialogueState.script else singleState.text
+        if (legacySheets.showScriptQuality) {
+            val activeRaw = if (legacySheets.qualityIsDialogue) dialogueState.script else singleState.text
             ScriptQualitySheet(
                 rawScript = activeRaw,
                 onApplyCleanedScript = { cleaned, note ->
-                    viewModel.applyCleanedScript(cleaned, note, qualityIsDialogue)
+                    viewModel.applyCleanedScript(cleaned, note, legacySheets.qualityIsDialogue)
                 },
-                onDismiss = { showScriptQuality = false },
+                onDismiss = { legacySheets.showScriptQuality = false },
             )
         }
 
-        if (showThumbnailStudio) {
+        if (legacySheets.showThumbnailStudio) {
             val initialHead = if (selectedTab == StudioTab.DIALOGUE) {
                 dialogueState.script.lines().firstOrNull()?.substringAfter(":")?.trim()?.take(48).orEmpty()
             } else {
@@ -1425,12 +924,12 @@ fun TtsStudioApp(
                 initialHeadline = initialHead,
                 initialWatermark = rootSceneVideoState.watermarkText,
                 onNotify = viewModel::notify,
-                onDismiss = { showThumbnailStudio = false },
+                onDismiss = { legacySheets.showThumbnailStudio = false },
             )
         }
 
-        if (showCommunityPolls) {
-            val activeSource = if (pollsIsDialogue) dialogueState.script else singleState.text
+        if (legacySheets.showCommunityPolls) {
+            val activeSource = if (legacySheets.pollsIsDialogue) dialogueState.script else singleState.text
             CommunityPollSheet(
                 isGenerating = pollState.isGenerating,
                 polls = pollState.polls,
@@ -1438,23 +937,23 @@ fun TtsStudioApp(
                 errorMessage = pollState.errorMessage,
                 onGenerate = { preferBn -> viewModel.generateCommunityPolls(activeSource, preferBn) },
                 onNotify = viewModel::notify,
-                onDismiss = { showCommunityPolls = false },
+                onDismiss = { legacySheets.showCommunityPolls = false },
             )
         }
 
-        if (showRetentionChecker) {
-            val activeSource = if (retentionIsDialogue) dialogueState.script else singleState.text
+        if (legacySheets.showRetentionChecker) {
+            val activeSource = if (legacySheets.retentionIsDialogue) dialogueState.script else singleState.text
             RetentionCheckerSheet(
                 isAnalyzing = retentionState.isAnalyzing,
                 report = retentionState.report,
                 errorMessage = retentionState.errorMessage,
                 onAnalyze = { preferBn -> viewModel.analyzeRetentionRisks(activeSource, preferBn) },
-                onDismiss = { showRetentionChecker = false },
+                onDismiss = { legacySheets.showRetentionChecker = false },
             )
         }
 
-        if (showTempoAdjuster) {
-            val curDur = if (tempoIsDialogue) {
+        if (legacySheets.showTempoAdjuster) {
+            val curDur = if (legacySheets.tempoIsDialogue) {
                 dialogueState.lastResult?.durationMs ?: 0L
             } else {
                 singleState.lastResult?.durationMs ?: 0L
@@ -1463,252 +962,26 @@ fun TtsStudioApp(
                 currentDurationMs = curDur,
                 isProcessing = isAdjustingTempo,
                 onApplyTempo = { speed ->
-                    viewModel.applyTempoToMaster(speed, tempoIsDialogue)
-                    showTempoAdjuster = false
+                    viewModel.applyTempoToMaster(speed, legacySheets.tempoIsDialogue)
+                    legacySheets.showTempoAdjuster = false
                 },
-                onDismiss = { showTempoAdjuster = false },
+                onDismiss = { legacySheets.showTempoAdjuster = false },
             )
         }
 
-        if (showStereoPan) {
-            val activeScript = if (stereoIsDialogue) dialogueState.script else singleState.text
-            val hasMaster = if (stereoIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
-            StereoPanSheet(
-                script = activeScript,
-                hasMasterAudio = hasMaster,
-                isRendering = isRenderingStereo,
-                lastStereoPath = lastStereoPath,
-                onRenderStereo = { pans, width, autoPlay ->
-                    viewModel.renderStereoStage(pans, width, stereoIsDialogue, autoPlay)
-                },
-                onShareStereo = { path ->
-                    ShareUtils.shareAudioFile(context, path, "3D Stereo Master", mimeType = "audio/wav")
-                },
-                onDismiss = { showStereoPan = false },
-            )
-        }
-
-        if (showPlosiveDeBreath) {
-            val hasMaster = if (plosiveIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
-            PlosiveDeBreathSheet(
-                hasMasterAudio = hasMaster,
-                isProcessing = isCleaningPlosives,
-                lastStats = lastPlosiveStats,
-                onApply = { hpf, ratio, deBreath, db ->
-                    viewModel.applyPlosiveDeBreath(hpf, ratio, deBreath, db, plosiveIsDialogue)
-                },
-                onDismiss = { showPlosiveDeBreath = false },
-            )
-        }
-
-        if (showScriptDiff) {
-            val curText = if (diffIsDialogue) dialogueState.script else singleState.text
-            val baseText = if (diffIsDialogue) dialogueBaselineScript else singleBaselineScript
-            ScriptDiffSheet(
-                currentScript = curText,
-                baselineScript = baseText,
-                onPinBaseline = { text -> viewModel.pinScriptBaseline(text, diffIsDialogue) },
-                onRevertToBaseline = { baseline -> viewModel.revertScriptToBaseline(baseline, diffIsDialogue) },
-                onDismiss = { showScriptDiff = false },
-            )
-        }
-
-        if (showReleaseChecklist) {
-            val defTitle = if (selectedTab == StudioTab.DIALOGUE) {
-                dialogueState.script.lineSequence().firstOrNull()?.substringAfter(":")?.trim().orEmpty()
-            } else {
-                singleState.text.lineSequence().firstOrNull()?.trim().orEmpty()
-            }.ifBlank { "New Episode" }
-            ReleaseChecklistSheet(
-                plans = releasePlans,
-                defaultTitle = defTitle,
-                onCreatePlan = viewModel::createReleasePlan,
-                onToggleStep = viewModel::toggleReleaseStep,
-                onDeletePlan = viewModel::deleteReleasePlan,
-                onDismiss = { showReleaseChecklist = false },
-            )
-        }
-
-        if (showSfxCuePlanner) {
-            val activeSource = if (cuePlannerIsDialogue) dialogueState.script else singleState.text
-            SfxCuePlannerSheet(
-                scriptText = activeSource,
-                isPlanning = sfxCueState.isPlanning,
-                report = sfxCueState.report,
-                errorMessage = sfxCueState.errorMessage,
-                onPlanCues = { preferBn -> viewModel.planSfxMusicCues(activeSource, preferBn) },
-                onInsertTag = { tag -> viewModel.insertTagIntoActiveScript(tag, cuePlannerIsDialogue) },
-                onNotify = viewModel::notify,
-                onDismiss = { showSfxCuePlanner = false },
-            )
-        }
-
-        if (showSponsorWriter) {
-            SponsorWriterSheet(
-                isGenerating = sponsorWriterState.isGenerating,
-                result = sponsorWriterState.result,
-                errorMessage = sponsorWriterState.errorMessage,
-                onGenerate = { brand, pitch, dur, tone, preferBn ->
-                    viewModel.generateSponsorAdRead(brand, pitch, dur, tone, preferBn)
-                },
-                onSendToMidRoll = { copy ->
-                    pendingMidRollText = copy
-                    midRollIsDialogue = sponsorIsDialogue
-                    showMidRollPromo = true
-                },
-                onNotify = viewModel::notify,
-                onDismiss = { showSponsorWriter = false },
-            )
-        }
-
-        if (showSubtitleEditor) {
-            val res = if (subtitleIsDialogue) dialogueState.lastResult else singleState.lastResult
-            val raw = if (subtitleIsDialogue) dialogueState.script else singleState.text
-            SubtitleEditorSheet(
-                title = if (subtitleIsDialogue) "Dialogue Episode" else "Studio Narration",
-                initialCues = res?.cues.orEmpty(),
-                fallbackScript = raw,
-                durationMs = res?.durationMs ?: 0L,
-                onApplyCues = { cues, srt -> viewModel.applyEditedSubtitles(cues, srt, subtitleIsDialogue) },
-                onNotify = viewModel::notify,
-                onDismiss = { showSubtitleEditor = false },
-            )
-        }
-
-        if (showLoudnessAudit) {
-            val res = if (loudnessIsDialogue) dialogueState.lastResult else singleState.lastResult
-            val path = res?.audioPath.orEmpty()
-            if (path.isNotBlank()) {
-                LoudnessAuditSheet(
-                    audioPath = path,
-                    label = if (loudnessIsDialogue) "Dialogue Master WAV" else "Single Studio Master WAV",
-                    onDismiss = { showLoudnessAudit = false },
-                )
-            } else {
-                showLoudnessAudit = false
-            }
-        }
-
-        if (showRoomTone) {
-            val hasMaster = if (roomToneIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
-            RoomToneSheet(
-                hasMasterAudio = hasMaster,
-                isProcessing = isApplyingRoomTone,
-                onApplyRoomTone = { preset, levelDb, sat ->
-                    viewModel.applyRoomToneToMaster(preset, levelDb, sat, roomToneIsDialogue)
-                },
-                onDismiss = { showRoomTone = false },
-            )
-        }
-
-        if (showVoiceMemos) {
-            VoiceMemoSheet(
-                memos = voiceMemos,
-                onSaveMemo = viewModel::saveVoiceMemo,
-                onDeleteMemo = viewModel::deleteVoiceMemo,
-                onPlayMemo = viewModel::playVoiceMemo,
-                onTranscribeMemo = viewModel::transcribeVoiceMemo,
-                onNotify = viewModel::notify,
-                onDismiss = { showVoiceMemos = false },
-            )
-        }
-
-        if (showPromoPostPack) {
-            val activeSource = if (promoPackIsDialogue) dialogueState.script else singleState.text
-            PromoPostPackSheet(
-                scriptText = activeSource,
-                isGenerating = promoPostState.isGenerating,
-                pack = promoPostState.pack,
-                errorMessage = promoPostState.errorMessage,
-                onGenerate = { preferBn -> viewModel.generatePromoPostPack(activeSource, preferBn) },
-                onNotify = viewModel::notify,
-                onDismiss = { showPromoPostPack = false },
-            )
-        }
-
-        if (showActorCueCard) {
-            val activeSource = if (cueCardIsDialogue) dialogueState.script else singleState.text
-            ActorCueCardSheet(
-                scriptText = activeSource,
-                onNotify = viewModel::notify,
-                onDismiss = { showActorCueCard = false },
-            )
-        }
-
-        if (showAbCompare) {
-            val rawPath = if (abIsDialogue) dialogueRawSnapshotPath else singleRawSnapshotPath
-            val masterPath = if (abIsDialogue) dialogueState.lastResult?.audioPath else singleState.lastResult?.audioPath
-            AbCompareSheet(
-                rawSnapshotFile = rawPath?.let { java.io.File(it) },
-                masterAudioFile = masterPath?.let { java.io.File(it) },
-                onRevertToRaw = {
-                    viewModel.revertMasterToRawSnapshot(abIsDialogue)
-                    showAbCompare = false
-                },
-                onDismiss = { showAbCompare = false },
-            )
-        }
-
-        if (showAutoDucking) {
-            val hasMaster = if (duckIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
-            AutoDuckingSheet(
-                hasMasterAudio = hasMaster,
-                isProcessing = isApplyingDucking,
-                onApplyDucking = { bed, uri, config ->
-                    viewModel.applyAutoDuckingToMaster(bed, uri, config, duckIsDialogue)
-                },
-                onDismiss = { showAutoDucking = false },
-            )
-        }
-
-        if (showBleepMask) {
-            val res = if (bleepIsDialogue) dialogueState.lastResult else singleState.lastResult
-            BleepMaskSheet(
-                hasMasterAudio = res != null,
-                totalDurationMs = res?.durationMs ?: 5000L,
-                isProcessing = isApplyingBleepMasks,
-                onApplyMasks = { segs, vol ->
-                    viewModel.applyBleepMasksToMaster(segs, vol, bleepIsDialogue)
-                },
-                onDismiss = { showBleepMask = false },
-            )
-        }
-
-        if (showReadTime) {
-            val activeSource = if (readTimeIsDialogue) dialogueState.script else singleState.text
-            ReadTimeSheet(
-                scriptText = activeSource,
-                onDismiss = { showReadTime = false },
-            )
-        }
-
-        if (showWatermark) {
-            val hasMaster = if (watermarkIsDialogue) dialogueState.lastResult != null else singleState.lastResult != null
-            AudioWatermarkSheet(
-                hasMasterAudio = hasMaster,
-                isProcessing = isApplyingWatermark,
-                onApplyWatermark = { config, uri ->
-                    viewModel.applyWatermarkToMaster(config, uri, watermarkIsDialogue)
-                },
-                onDismiss = { showWatermark = false },
-            )
-        }
-
-        if (showAudienceQuiz) {
-            val activeSource = if (audienceIsDialogue) dialogueState.script else singleState.text
-            val titleHint = if (audienceIsDialogue) "Dialogue Episode" else singleState.text.take(40)
-            AudienceEngagementSheet(
-                state = audienceEngagementState,
-                hasScript = activeSource.isNotBlank(),
-                onGenerate = { preferBn ->
-                    viewModel.generateAudienceEngagementPack(activeSource, titleHint, preferBn)
-                },
-                onInsertCta = { cta ->
-                    viewModel.appendCtaToScript(cta, audienceIsDialogue)
-                },
-                onDismiss = { showAudienceQuiz = false },
-            )
-        }
+        StudioExtendedSheetsHost(
+            context = context,
+            viewModel = viewModel,
+            sheetState = extSheets,
+            selectedTab = selectedTab,
+            singleState = singleState,
+            dialogueState = dialogueState,
+            onSendSponsorToMidRoll = { copy, isDialogue ->
+                legacySheets.pendingMidRollText = copy
+                legacySheets.midRollIsDialogue = isDialogue
+                legacySheets.showMidRollPromo = true
+            },
+        )
     }
 }
 

@@ -44,9 +44,34 @@ import com.example.engine.StereoPanEngine
 import com.example.engine.SubtitleEditorEngine
 import com.example.engine.VoiceMemoItem
 import com.example.engine.VoiceMemoStore
+import com.example.engine.BeatMarkerType
+import com.example.engine.BrandSnippetItem
+import com.example.engine.BrandSnippetStore
+import com.example.engine.CreativeFxEngine
+import com.example.engine.CreativeFxMode
+import com.example.engine.EqBandConfig
+import com.example.engine.GraphicEqEngine
+import com.example.engine.SceneBeatMarker
+import com.example.engine.SceneBeatSheetStore
+import com.example.engine.SnippetCategory
+import com.example.engine.ExciterConfig
+import com.example.engine.HarmonicExciterEngine
+import com.example.engine.NoiseGateConfig
+import com.example.engine.NoiseGateEngine
+import com.example.engine.TeaserCutterEngine
+import com.example.engine.TeaserHighlight
 import com.example.engine.WatermarkConfig
 import com.example.engine.AudioDecoder
+import com.example.engine.BdAmbienceMixerEngine
+import com.example.engine.BdAmbiencePreset
+import com.example.engine.HumanizerConfig
+import com.example.engine.VoiceHumanizerEngine
+import com.example.ui.components.CartoonConsistencyUiState
+import com.example.ui.components.ColdOpenUiState
+import com.example.ui.components.HumanProsodyUiState
+import com.example.ui.components.PhotorealHumanUiState
 import com.example.firebase.AudienceEngagementPack
+import com.example.firebase.CharacterBibleReport
 import com.example.firebase.CommunityPollItem
 import com.example.firebase.PromoPostPack
 import com.example.firebase.RetentionRiskReport
@@ -545,6 +570,18 @@ data class AudienceEngagementUiState(
     val errorMessage: String? = null,
 )
 
+data class CharacterBibleUiState(
+    val isLoading: Boolean = false,
+    val report: CharacterBibleReport? = null,
+    val errorMessage: String? = null,
+)
+
+data class TeaserCutterUiState(
+    val isScanning: Boolean = false,
+    val highlights: List<TeaserHighlight> = emptyList(),
+    val lastExportedPath: String? = null,
+)
+
 private data class TimelineSnapshot(
     val lines: List<ProjectLineEntity>,
     val emotions: Map<String, LineEmotionConfig>,
@@ -811,6 +848,58 @@ class StudioViewModel(
 
     private val _dialogueRawSnapshotPath = MutableStateFlow<String?>(null)
     val dialogueRawSnapshotPath: StateFlow<String?> = _dialogueRawSnapshotPath.asStateFlow()
+
+    private val _isApplyingEq = MutableStateFlow(false)
+    val isApplyingEq: StateFlow<Boolean> = _isApplyingEq.asStateFlow()
+
+    private val _isApplyingCreativeFx = MutableStateFlow(false)
+    val isApplyingCreativeFx: StateFlow<Boolean> = _isApplyingCreativeFx.asStateFlow()
+
+    private val _brandSnippets = MutableStateFlow(
+        BrandSnippetStore.deserialize(favoritesPrefs.getString(BrandSnippetStore.PREFS_KEY, null)),
+    )
+    val brandSnippets: StateFlow<List<BrandSnippetItem>> = _brandSnippets.asStateFlow()
+
+    private val _beatMarkers = MutableStateFlow(
+        SceneBeatSheetStore.deserialize(favoritesPrefs.getString(SceneBeatSheetStore.PREFS_KEY, null)),
+    )
+    val beatMarkers: StateFlow<List<SceneBeatMarker>> = _beatMarkers.asStateFlow()
+
+    private val _characterBibleState = MutableStateFlow(CharacterBibleUiState())
+    val characterBibleState: StateFlow<CharacterBibleUiState> = _characterBibleState.asStateFlow()
+
+    // Chapter 36 state
+    private val _isApplyingNoiseGate = MutableStateFlow(false)
+    val isApplyingNoiseGate: StateFlow<Boolean> = _isApplyingNoiseGate.asStateFlow()
+
+    private val _lastGatedPercent = MutableStateFlow<Int?>(null)
+    val lastGatedPercent: StateFlow<Int?> = _lastGatedPercent.asStateFlow()
+
+    private val _isApplyingExciter = MutableStateFlow(false)
+    val isApplyingExciter: StateFlow<Boolean> = _isApplyingExciter.asStateFlow()
+
+    private val _teaserCutterState = MutableStateFlow(TeaserCutterUiState())
+    val teaserCutterState: StateFlow<TeaserCutterUiState> = _teaserCutterState.asStateFlow()
+
+    private val _coldOpenState = MutableStateFlow(ColdOpenUiState())
+    val coldOpenState: StateFlow<ColdOpenUiState> = _coldOpenState.asStateFlow()
+
+    // Chapter 37 state
+    private val _cartoonConsistencyState = MutableStateFlow(CartoonConsistencyUiState())
+    val cartoonConsistencyState: StateFlow<CartoonConsistencyUiState> = _cartoonConsistencyState.asStateFlow()
+
+    // Chapter 38 Lifelike Human state
+    private val _isApplyingHumanizer = MutableStateFlow(false)
+    val isApplyingHumanizer: StateFlow<Boolean> = _isApplyingHumanizer.asStateFlow()
+
+    private val _isMixingBdAmbience = MutableStateFlow(false)
+    val isMixingBdAmbience: StateFlow<Boolean> = _isMixingBdAmbience.asStateFlow()
+
+    private val _humanProsodyState = MutableStateFlow(HumanProsodyUiState())
+    val humanProsodyState: StateFlow<HumanProsodyUiState> = _humanProsodyState.asStateFlow()
+
+    private val _photorealHumanState = MutableStateFlow(PhotorealHumanUiState())
+    val photorealHumanState: StateFlow<PhotorealHumanUiState> = _photorealHumanState.asStateFlow()
 
     private val _isAdjustingTempo = MutableStateFlow(false)
     val isAdjustingTempo: StateFlow<Boolean> = _isAdjustingTempo.asStateFlow()
@@ -8754,6 +8843,447 @@ class StudioViewModel(
             updateSingleText(addition)
         }
         notify("Appended CTA to script")
+    }
+
+    // --------------------------------------------------------- Chapter 35 Graphic EQ, Creative FX, Brand Snippets, Beat Sheet & Character Bible AI
+
+    fun applyGraphicEqToMaster(config: EqBandConfig, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isApplyingEq.value) return
+        viewModelScope.launch {
+            _isApplyingEq.value = true
+            try {
+                val processed = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val eqOut = GraphicEqEngine.applyEq(raw, config)
+                    WavAudioProcessor.writeWav(wavFile, eqOut)
+                    eqOut
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(processed, 56) }
+                val stats = WavAudioProcessor.computeStats(processed, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = processed.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) {
+                    _dialogueState.update { it.copy(lastResult = updated) }
+                } else {
+                    _singleState.update { it.copy(lastResult = updated) }
+                }
+                _isApplyingEq.value = false
+                player.playFile(currentRes.audioPath, label = "EQ Mastered")
+                notify("Applied 5-Band Graphic EQ to master")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isApplyingEq.value = false
+                notify("EQ failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun applyCreativeFxToMaster(mode: CreativeFxMode, intensity: Float, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isApplyingCreativeFx.value) return
+        viewModelScope.launch {
+            _isApplyingCreativeFx.value = true
+            try {
+                val processed = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val fxOut = CreativeFxEngine.applyFx(raw, mode, intensity)
+                    WavAudioProcessor.writeWav(wavFile, fxOut)
+                    fxOut
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(processed, 56) }
+                val stats = WavAudioProcessor.computeStats(processed, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = processed.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) {
+                    _dialogueState.update { it.copy(lastResult = updated) }
+                } else {
+                    _singleState.update { it.copy(lastResult = updated) }
+                }
+                _isApplyingCreativeFx.value = false
+                player.playFile(currentRes.audioPath, label = mode.label)
+                notify("Applied ${mode.label} FX (Raw A/B snapshot saved)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isApplyingCreativeFx.value = false
+                notify("Creative FX failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun addBrandSnippet(title: String, category: SnippetCategory, body: String) {
+        val item = BrandSnippetItem(title = title, category = category, body = body)
+        val next = listOf(item) + _brandSnippets.value
+        _brandSnippets.value = next
+        favoritesPrefs.edit { putString(BrandSnippetStore.PREFS_KEY, BrandSnippetStore.serialize(next)) }
+        notify("Saved snippet: $title")
+    }
+
+    fun deleteBrandSnippet(item: BrandSnippetItem) {
+        val next = _brandSnippets.value.filterNot { it.id == item.id }
+        _brandSnippets.value = next
+        favoritesPrefs.edit { putString(BrandSnippetStore.PREFS_KEY, BrandSnippetStore.serialize(next)) }
+        notify("Deleted snippet")
+    }
+
+    fun insertBrandSnippet(text: String, atStart: Boolean, isDialogue: Boolean) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        if (isDialogue) {
+            val current = _dialogueState.value.script.trim()
+            val next = if (current.isBlank()) clean else if (atStart) "$clean\n$current" else "$current\n$clean"
+            updateDialogueScript(next)
+        } else {
+            val current = _singleState.value.text.trim()
+            val next = if (current.isBlank()) clean else if (atStart) "$clean\n\n$current" else "$current\n\n$clean"
+            updateSingleText(next)
+        }
+        notify(if (atStart) "Inserted snippet at start" else "Appended snippet at end")
+    }
+
+    fun addBeatMarker(timestampSec: Int, type: BeatMarkerType, title: String, note: String) {
+        val item = SceneBeatMarker(timestampSec = timestampSec, type = type, title = title, note = note)
+        val next = (_beatMarkers.value + item).sortedBy { it.timestampSec }
+        _beatMarkers.value = next
+        favoritesPrefs.edit { putString(SceneBeatSheetStore.PREFS_KEY, SceneBeatSheetStore.serialize(next)) }
+        notify("Added beat marker: $title")
+    }
+
+    fun deleteBeatMarker(item: SceneBeatMarker) {
+        val next = _beatMarkers.value.filterNot { it.id == item.id }
+        _beatMarkers.value = next
+        favoritesPrefs.edit { putString(SceneBeatSheetStore.PREFS_KEY, SceneBeatSheetStore.serialize(next)) }
+        notify("Removed beat marker")
+    }
+
+    fun generateCharacterBible(script: String, preferBengali: Boolean) {
+        val clean = script.trim()
+        if (clean.isEmpty() || _characterBibleState.value.isLoading) return
+        viewModelScope.launch {
+            _characterBibleState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val res = aiService.generateCharacterBible(clean, preferBengali)
+                _characterBibleState.value = CharacterBibleUiState(isLoading = false, report = res)
+                notify("Built Character Bible (${res.characters.size} character(s), ${res.modelId})")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _characterBibleState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = e.localizedMessage ?: "Failed to generate Character Bible.",
+                    )
+                }
+            }
+        }
+    }
+
+    // --------------------------------------------------------- Chapter 36 Noise Gate, Harmonic Exciter, Teaser Cutter & Cold Open AI
+
+    fun applyNoiseGateToMaster(config: NoiseGateConfig, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isApplyingNoiseGate.value) return
+        viewModelScope.launch {
+            _isApplyingNoiseGate.value = true
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val gated = NoiseGateEngine.applyNoiseGate(raw, config)
+                    WavAudioProcessor.writeWav(wavFile, gated.pcm)
+                    gated
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(res.pcm, 56) }
+                val stats = WavAudioProcessor.computeStats(res.pcm, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = res.pcm.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) _dialogueState.update { it.copy(lastResult = updated) }
+                else _singleState.update { it.copy(lastResult = updated) }
+                _lastGatedPercent.value = res.gatedPercent
+                _isApplyingNoiseGate.value = false
+                player.playFile(currentRes.audioPath, label = "Noise Gated")
+                notify("Noise Gate applied (${res.gatedPercent}% quiet frames polished)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isApplyingNoiseGate.value = false
+                notify("Noise Gate failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun applyExciterToMaster(config: ExciterConfig, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isApplyingExciter.value) return
+        viewModelScope.launch {
+            _isApplyingExciter.value = true
+            try {
+                val processed = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val excited = HarmonicExciterEngine.applyExciter(raw, config)
+                    WavAudioProcessor.writeWav(wavFile, excited)
+                    excited
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(processed, 56) }
+                val stats = WavAudioProcessor.computeStats(processed, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = processed.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) _dialogueState.update { it.copy(lastResult = updated) }
+                else _singleState.update { it.copy(lastResult = updated) }
+                _isApplyingExciter.value = false
+                player.playFile(currentRes.audioPath, label = "Clarity Boosted")
+                notify("Applied Harmonic Exciter to master")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isApplyingExciter.value = false
+                notify("Exciter failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun scanTeaserHighlights(clipDurationSec: Int, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _teaserCutterState.value.isScanning) return
+        viewModelScope.launch {
+            _teaserCutterState.update { it.copy(isScanning = true) }
+            try {
+                val highlights = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    TeaserCutterEngine.detectHighlights(raw, clipDurationSec = clipDurationSec, maxCandidates = 3)
+                }
+                _teaserCutterState.update { it.copy(isScanning = false, highlights = highlights) }
+                notify("Found ${highlights.size} peak highlight(s)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _teaserCutterState.update { it.copy(isScanning = false) }
+                notify("Highlight scan failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun exportTeaserHighlight(highlight: TeaserHighlight, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _teaserCutterState.value.isScanning) return
+        viewModelScope.launch {
+            _teaserCutterState.update { it.copy(isScanning = true) }
+            try {
+                val outFile = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val sliced = TeaserCutterEngine.sliceWithFades(raw, highlight.startMs, highlight.durationMs, fadeMs = 240L)
+                    val exportsDir = File(appContext.filesDir, "exports").apply { mkdirs() }
+                    val target = File(exportsDir, "teaser_${highlight.index}_${System.currentTimeMillis()}.wav")
+                    WavAudioProcessor.writeWav(target, sliced)
+                    target
+                }
+                _teaserCutterState.update { it.copy(isScanning = false, lastExportedPath = outFile.absolutePath) }
+                notify("Saved teaser clip: ${outFile.name}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _teaserCutterState.update { it.copy(isScanning = false) }
+                notify("Export failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun generateColdOpenPack(script: String, preferBengali: Boolean) {
+        val clean = script.trim()
+        if (clean.isEmpty() || _coldOpenState.value.isGenerating) return
+        viewModelScope.launch {
+            _coldOpenState.update { it.copy(isGenerating = true, errorMessage = null) }
+            try {
+                val pack = aiService.generateColdOpenAndCliffhanger(clean, preferBengali)
+                _coldOpenState.value = ColdOpenUiState(isGenerating = false, pack = pack)
+                notify("Generated ${pack.coldOpens.size} cold opens & cliffhanger (${pack.modelId})")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _coldOpenState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to generate cold opens.",
+                    )
+                }
+            }
+        }
+    }
+
+    // --------------------------------------------------------- Chapter 37 BD Cartoon Consistency & Storyboard AI
+
+    fun generateCartoonConsistencyPack(script: String, characterName: String, preferBengali: Boolean) {
+        val clean = script.trim()
+        if (clean.isEmpty() || _cartoonConsistencyState.value.isGenerating) return
+        viewModelScope.launch {
+            _cartoonConsistencyState.update { it.copy(isGenerating = true, errorMessage = null) }
+            try {
+                val pack = aiService.generateBdCartoonConsistencyPack(clean, characterName, preferBengali)
+                _cartoonConsistencyState.value = CartoonConsistencyUiState(isGenerating = false, pack = pack)
+                notify("Built Consistency Pack (${pack.panels.size} panels, ${pack.modelId})")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _cartoonConsistencyState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to build consistency pack.",
+                    )
+                }
+            }
+        }
+    }
+
+    // --------------------------------------------------------- Chapter 38 Lifelike Bangladeshi Human Suite
+
+    fun applyHumanizerToMaster(config: HumanizerConfig, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isApplyingHumanizer.value) return
+        viewModelScope.launch {
+            _isApplyingHumanizer.value = true
+            try {
+                val processed = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val humanized = VoiceHumanizerEngine.applyHumanizer(raw, config)
+                    WavAudioProcessor.writeWav(wavFile, humanized)
+                    humanized
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(processed, 56) }
+                val stats = WavAudioProcessor.computeStats(processed, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = processed.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) _dialogueState.update { it.copy(lastResult = updated) }
+                else _singleState.update { it.copy(lastResult = updated) }
+                _isApplyingHumanizer.value = false
+                player.playFile(currentRes.audioPath, label = "Humanized Voice")
+                notify("Applied natural voice humanizer to master")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isApplyingHumanizer.value = false
+                notify("Humanizer failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun mixBdAmbienceToMaster(preset: BdAmbiencePreset, levelDb: Float, isDialogue: Boolean) {
+        val currentRes = if (isDialogue) _dialogueState.value.lastResult else _singleState.value.lastResult
+        if (currentRes == null || _isMixingBdAmbience.value) return
+        viewModelScope.launch {
+            _isMixingBdAmbience.value = true
+            try {
+                val processed = withContext(Dispatchers.IO) {
+                    val wavFile = File(currentRes.audioPath)
+                    if (!wavFile.exists()) error("Master audio missing.")
+                    captureAbSnapshot(wavFile, isDialogue)
+                    val raw = WavAudioProcessor.readWav(wavFile)
+                    val mixed = BdAmbienceMixerEngine.mixOntoMaster(raw, preset, levelDb)
+                    WavAudioProcessor.writeWav(wavFile, mixed)
+                    mixed
+                }
+                val peaks = withContext(Dispatchers.IO) { WavAudioProcessor.extractWaveformPeaks(processed, 56) }
+                val stats = WavAudioProcessor.computeStats(processed, clipCount = 1)
+                val updated = currentRes.copy(
+                    durationMs = processed.durationMs,
+                    waveformPeaks = peaks,
+                    mixStats = stats,
+                )
+                if (isDialogue) _dialogueState.update { it.copy(lastResult = updated) }
+                else _singleState.update { it.copy(lastResult = updated) }
+                _isMixingBdAmbience.value = false
+                player.playFile(currentRes.audioPath, label = "BD Ambience: ${preset.label}")
+                notify("Mixed ${preset.label} (${levelDb.toInt()} dB) onto master")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isMixingBdAmbience.value = false
+                notify("Ambience mix failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun generateHumanProsody(script: String, preferBengali: Boolean) {
+        val clean = script.trim()
+        if (clean.isEmpty() || _humanProsodyState.value.isLoading) return
+        viewModelScope.launch {
+            _humanProsodyState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val report = aiService.directHumanProsody(clean, preferBengali)
+                _humanProsodyState.value = HumanProsodyUiState(isLoading = false, report = report)
+                notify("Directed prosody with ${report.highlights.size} pause cues")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _humanProsodyState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = e.localizedMessage ?: "Failed to analyze prosody.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun generatePhotorealBdHumanPack(
+        script: String,
+        subjectHint: String,
+        lensStyle: String,
+        preferBengali: Boolean,
+    ) {
+        val clean = script.trim()
+        if (clean.isEmpty() || _photorealHumanState.value.isGenerating) return
+        viewModelScope.launch {
+            _photorealHumanState.update { it.copy(isGenerating = true, errorMessage = null) }
+            try {
+                val pack = aiService.generatePhotorealBdHumanPack(clean, subjectHint, lensStyle, preferBengali)
+                _photorealHumanState.value = PhotorealHumanUiState(isGenerating = false, pack = pack)
+                notify("Built Photoreal BD Human Pack (${pack.shots.size} shots)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _photorealHumanState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to build photoreal prompt pack.",
+                    )
+                }
+            }
+        }
     }
 
     fun deleteHistoryItem(item: HistoryEntity) {

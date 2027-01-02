@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Badge
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MovieCreation
@@ -81,6 +83,13 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -281,6 +290,29 @@ fun DialogueLabScreen(
     onOpenReadTime: () -> Unit = {},
     onOpenWatermark: () -> Unit = {},
     onOpenAudienceQuiz: () -> Unit = {},
+    onOpenGraphicEq: () -> Unit = {},
+    onOpenVoiceQuote: () -> Unit = {},
+    onOpenBrandSnippets: () -> Unit = {},
+    onOpenBeatSheet: () -> Unit = {},
+    onOpenCreativeFx: () -> Unit = {},
+    onOpenCharacterBible: () -> Unit = {},
+    onOpenNoiseGate: () -> Unit = {},
+    onOpenExciter: () -> Unit = {},
+    onOpenTeaserCutter: () -> Unit = {},
+    onOpenReadability: () -> Unit = {},
+    onOpenEpisodeMetadata: () -> Unit = {},
+    onOpenColdOpen: () -> Unit = {},
+    onOpenBdCartoonAvatar: () -> Unit = {},
+    onOpenCartoonSfx: () -> Unit = {},
+    onOpenGestureCues: () -> Unit = {},
+    onOpenBdPhraseVault: () -> Unit = {},
+    onOpenCartoonConsistency: () -> Unit = {},
+    onOpenTeleprompter: () -> Unit = {},
+    onOpenVoiceHumanizer: () -> Unit = {},
+    onOpenBdAmbience: () -> Unit = {},
+    onOpenPresenterPersonas: () -> Unit = {},
+    onOpenHumanProsody: () -> Unit = {},
+    onOpenPhotorealHuman: () -> Unit = {},
     onOpenPodcastExport: (title: String, audioPath: String, durationMs: Long, cues: List<com.example.engine.SubtitleCue>) -> Unit = { _, _, _, _ -> },
     onApplyProMasteringChain: (ProMasteringChainPreset) -> Unit = {},
     onInsertSoundboardSting: (DramaSfxSting) -> Unit = {},
@@ -1049,6 +1081,171 @@ fun DialogueLabScreen(
                                 )
                             },
                             modifier = Modifier.testTag("dialogue_audience_quiz_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenBrandSnippets,
+                            label = { Text("Snippets") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Bookmarks, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_brand_snippets_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenVoiceQuote,
+                            label = { Text("Quote") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.ReceiptLong, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_voice_quote_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenBeatSheet,
+                            label = { Text("Beat Sheet") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Flag, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_beat_sheet_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenCharacterBible,
+                            enabled = parsedLines.isNotEmpty(),
+                            label = { Text("Cast AI") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Groups, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_character_bible_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenReadability,
+                            label = { Text("Readability") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_readability_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenEpisodeMetadata,
+                            label = { Text("Metadata") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.LibraryBooks, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_metadata_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenColdOpen,
+                            enabled = parsedLines.isNotEmpty(),
+                            label = { Text("Cold Open") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_cold_open_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenBdCartoonAvatar,
+                            label = { Text("BD Avatar") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Face, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_bd_cartoon_avatar_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenCartoonSfx,
+                            label = { Text("Cartoon SFX") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_cartoon_sfx_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenGestureCues,
+                            label = { Text("Gestures") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.MovieFilter, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_gesture_cues_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenBdPhraseVault,
+                            label = { Text("BD Phrases") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_bd_phrase_vault_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenCartoonConsistency,
+                            enabled = parsedLines.isNotEmpty(),
+                            label = { Text("Lock AI") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_cartoon_consistency_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenTeleprompter,
+                            label = { Text("Teleprompter") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_teleprompter_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenPresenterPersonas,
+                            label = { Text("Personas") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Badge, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_presenter_personas_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenHumanProsody,
+                            enabled = parsedLines.isNotEmpty(),
+                            label = { Text("Prosody AI") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_human_prosody_chip"),
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = onOpenPhotorealHuman,
+                            enabled = parsedLines.isNotEmpty(),
+                            label = { Text("Photoreal AI") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.MovieCreation, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("dialogue_photoreal_human_chip"),
                         )
                     }
                     item {
@@ -2066,6 +2263,76 @@ fun DialogueLabScreen(
                                     )
                                 },
                                 modifier = Modifier.testTag("dialogue_watermark_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenGraphicEq,
+                                label = { Text("5-Band EQ", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_graphic_eq_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenCreativeFx,
+                                label = { Text("Creative FX", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_creative_fx_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenNoiseGate,
+                                label = { Text("Noise Gate", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_noise_gate_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenExciter,
+                                label = { Text("Exciter", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_exciter_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenTeaserCutter,
+                                label = { Text("Teaser Cut", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_teaser_cutter_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenVoiceHumanizer,
+                                label = { Text("Humanizer", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_voice_humanizer_chip"),
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = onOpenBdAmbience,
+                                label = { Text("BD Ambience", maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Waves, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("dialogue_bd_ambience_chip"),
                             )
                         }
                     }

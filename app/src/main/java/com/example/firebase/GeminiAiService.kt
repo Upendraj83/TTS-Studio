@@ -1790,6 +1790,376 @@ class GeminiAiService(private val exportsDir: File) {
             modelId = usedModel,
         )
     }
+
+    /** Generate character backstories, personalities, catchphrases, and studio voice casting settings. */
+    suspend fun generateCharacterBible(
+        script: String,
+        preferBengali: Boolean = true,
+    ): CharacterBibleReport {
+        val lang = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            You are a veteran audio drama casting director and story editor.
+            Analyze the script below and build a concise Character Bible & Voice Casting Guide in $lang.
+            For each distinct character (or Narrator + main archetype if solo narration, up to 6 characters), provide:
+            - name
+            - role (e.g., Protagonist, Antagonist, Narrator, Sidekick)
+            - personality (1 concise sentence)
+            - catchphrase (1 memorable spoken line or tagline)
+            - ageAndTone (e.g., "Mid-30s, husky warm baritone")
+            - recommendedPitch (e.g., "0.90x slightly deep", "1.0x natural", "1.12x bright")
+            - recommendedSpeed (e.g., "0.92x measured", "1.0x steady", "1.08x brisk")
+            - recommendedPan (e.g., "Center (0%)", "Left (-35%)", "Right (+35%)")
+            - castingNote (1 actionable acting direction tip)
+
+            Script:
+            ${script.take(4500)}
+
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "ensembleNote": "...",
+              "characters": [
+                {
+                  "name": "...",
+                  "role": "...",
+                  "personality": "...",
+                  "catchphrase": "...",
+                  "ageAndTone": "...",
+                  "recommendedPitch": "...",
+                  "recommendedSpeed": "...",
+                  "recommendedPan": "...",
+                  "castingNote": "..."
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val charsArr = obj.optJSONArray("characters")
+        val list = buildList {
+            if (charsArr != null) {
+                for (i in 0 until charsArr.length()) {
+                    val c = charsArr.optJSONObject(i) ?: continue
+                    val name = c.optString("name").trim()
+                    if (name.isBlank()) continue
+                    add(
+                        CharacterBibleProfile(
+                            name = name,
+                            role = c.optString("role", "Speaker").trim(),
+                            personality = c.optString("personality", "").trim(),
+                            catchphrase = c.optString("catchphrase", "").trim(),
+                            ageAndTone = c.optString("ageAndTone", "").trim(),
+                            recommendedPitch = c.optString("recommendedPitch", "1.0x").trim(),
+                            recommendedSpeed = c.optString("recommendedSpeed", "1.0x").trim(),
+                            recommendedPan = c.optString("recommendedPan", "Center").trim(),
+                            castingNote = c.optString("castingNote", "").trim(),
+                        ),
+                    )
+                }
+            }
+        }
+        if (list.isEmpty()) throw IllegalStateException("No characters could be extracted.")
+        return CharacterBibleReport(
+            ensembleNote = obj.optString("ensembleNote", "").trim(),
+            characters = list,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate 3 cold-open hook styles + a dramatic cliffhanger closing from the script. */
+    suspend fun generateColdOpenAndCliffhanger(
+        script: String,
+        preferBengali: Boolean = true,
+    ): ColdOpenPack {
+        val lang = if (preferBengali) "natural dramatic Bengali (বাংলা)" else "clear dramatic English"
+        val prompt = """
+            You are an elite podcast & audio drama showrunner.
+            Read the script below and craft:
+            1. dramaticBeatNote: 1 short sentence identifying the sharpest dramatic moment in the script.
+            2. coldOpens: exactly 3 distinct 10–20 second cold-open intros in $lang with different styles:
+               - "In-Media-Res Suspense"
+               - "Shock Question"
+               - "Flash-Forward Teaser"
+            3. cliffhangerClosing: a punchy 2–3 sentence end-of-episode cliffhanger closing in $lang that makes listeners desperate for the next episode.
+
+            Script:
+            ${script.take(4500)}
+
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "dramaticBeatNote": "...",
+              "coldOpens": [
+                {"style": "In-Media-Res Suspense", "script": "..."},
+                {"style": "Shock Question", "script": "..."},
+                {"style": "Flash-Forward Teaser", "script": "..."}
+              ],
+              "cliffhangerClosing": "..."
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val opensArr = obj.optJSONArray("coldOpens")
+        val opens = buildList {
+            if (opensArr != null) {
+                for (i in 0 until opensArr.length()) {
+                    val o = opensArr.optJSONObject(i) ?: continue
+                    val body = o.optString("script").trim()
+                    if (body.isNotBlank()) {
+                        add(
+                            ColdOpenOption(
+                                style = o.optString("style", "Option ${i + 1}").trim(),
+                                script = body,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        val cliff = obj.optString("cliffhangerClosing").trim()
+        if (opens.isEmpty() && cliff.isBlank()) {
+            throw IllegalStateException("Cold-open generator returned empty output.")
+        }
+        return ColdOpenPack(
+            dramaticBeatNote = obj.optString("dramaticBeatNote", "").trim(),
+            coldOpens = opens,
+            cliffhangerClosing = cliff,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate a locked character consistency sheet & storyboard prompts for Bangladeshi human-like cartoon visuals. */
+    suspend fun generateBdCartoonConsistencyPack(
+        script: String,
+        characterName: String,
+        preferBengali: Boolean = true,
+    ): CartoonConsistencyPack {
+        val noteLang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            You are a senior 2D/3D animation art director specializing in Bangladeshi human-like cartoon series.
+            Using the script and character focus below, build a Character Consistency & Storyboard Prompt Pack:
+            - Keep image/video generation prompts ("characterLockPrompt", "negativePrompt", "expressionSheetPrompt", and each panel's "imagePrompt") in crisp ENGLISH so they work reliably in Midjourney/Imagen/Veo/Runway.
+            - Write "styleLock", "colorPalette", and each panel's "sceneTitle"/"actionNote" in $noteLang.
+            - Depict authentic Bangladeshi clothing (panjabi, saree, lungi/fotua, salwar kameez, gamcha), warm South Asian skin tones, expressive human cartoon proportions, and local Bangladeshi settings (tea stall tong, village tin house, river ghat, Old Dhaka lane, paddy field, monsoon street).
+            - Provide 4 to 6 sequential storyboard panels matching the script beats.
+
+            Focus character: ${characterName.ifBlank { "Main Protagonist" }}
+            Script:
+            ${script.take(4200)}
+
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "styleLock": "...",
+              "characterLockPrompt": "...",
+              "negativePrompt": "...",
+              "expressionSheetPrompt": "...",
+              "colorPalette": "...",
+              "panels": [
+                {
+                  "panelNumber": 1,
+                  "sceneTitle": "...",
+                  "cameraShot": "Wide / Medium / Close-Up",
+                  "actionNote": "...",
+                  "imagePrompt": "..."
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val pArr = obj.optJSONArray("panels")
+        val panels = buildList {
+            if (pArr != null) {
+                for (i in 0 until pArr.length()) {
+                    val p = pArr.optJSONObject(i) ?: continue
+                    val imgP = p.optString("imagePrompt").trim()
+                    if (imgP.isNotBlank()) {
+                        add(
+                            StoryboardPanel(
+                                panelNumber = p.optInt("panelNumber", i + 1),
+                                sceneTitle = p.optString("sceneTitle", "Scene ${i + 1}").trim(),
+                                cameraShot = p.optString("cameraShot", "Medium").trim(),
+                                actionNote = p.optString("actionNote", "").trim(),
+                                imagePrompt = imgP,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        val lockPrompt = obj.optString("characterLockPrompt").trim()
+        if (lockPrompt.isBlank() && panels.isEmpty()) {
+            throw IllegalStateException("Consistency pack returned empty results.")
+        }
+        return CartoonConsistencyPack(
+            styleLock = obj.optString("styleLock", "").trim(),
+            characterLockPrompt = lockPrompt,
+            negativePrompt = obj.optString("negativePrompt", "extra fingers, deformed face, inconsistent outfit, western architecture, blurry text").trim(),
+            expressionSheetPrompt = obj.optString("expressionSheetPrompt", "").trim(),
+            colorPalette = obj.optString("colorPalette", "").trim(),
+            panels = panels,
+            modelId = usedModel,
+        )
+    }
+
+    /** Direct a script with lifelike human pauses, emphasis cues, and emotional delivery notes. */
+    suspend fun directHumanProsody(
+        script: String,
+        preferBengali: Boolean = true,
+    ): HumanProsodyReport {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            You are a veteran film voice director helping a narrator/actor sound 100% like a real living human being.
+            Take the script below and insert natural spoken pacing markers like [pause=450ms], [pause=750ms] where a human would breathe, reflect, or let emotion land. Keep the original meaning intact.
+            Write "deliverySummary" and each highlight's "cueNote" in $lang.
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "deliverySummary": "1-2 sentences on overall warmth, pacing, and emotional arc",
+              "directedScript": "full updated script ready for TTS or live teleprompter reading",
+              "highlights": [
+                {"phrase": "short snippet", "cueNote": "how to deliver (e.g. soft breath, warm smile, slow emphasis)"}
+              ]
+            }
+
+            Script:
+            ${script.take(4200)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val directed = obj.optString("directedScript").trim()
+        if (directed.isBlank()) throw IllegalStateException("Prosody director returned empty script.")
+        val arr = obj.optJSONArray("highlights")
+        val highlights = buildList {
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val h = arr.optJSONObject(i) ?: continue
+                    val note = h.optString("cueNote").trim()
+                    if (note.isNotBlank()) {
+                        add(ProsodyCueNote(h.optString("phrase").trim(), note))
+                    }
+                }
+            }
+        }
+        return HumanProsodyReport(
+            deliverySummary = obj.optString("deliverySummary", "").trim(),
+            directedScript = directed,
+            highlights = highlights,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate photorealistic Bangladeshi real-human image & cinematic video prompts for Veo/Runway/Kling/Imagen. */
+    suspend fun generatePhotorealBdHumanPack(
+        script: String,
+        subjectHint: String,
+        lensStyle: String,
+        preferBengali: Boolean = true,
+    ): PhotorealHumanPack {
+        val noteLang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            You are a cinematographer & AI film director specializing in ultra-realistic live-action Bangladeshi cinema.
+            Based on the script, subject, and lens preference below, produce a Photorealistic Bangladeshi Human Prompt Pack:
+            - Keep "heroImagePrompt", "videoMotionPrompt", "negativePrompt", and each shot's "prompt" in crisp ENGLISH tailored for Veo/Runway/Kling/Imagen photorealism (natural skin pores, realistic South Asian features, subtle eye micro-expressions, authentic Dhaka/rural Bangladesh locations, natural daylight/monsoon/golden-hour lighting, zero cartoon/plastic look).
+            - Write "subjectProfile", "lightingAndLensNotes", and each shot's "title" in $noteLang.
+            - Include 4 cinematic shots matching the script progression.
+
+            Subject hint: ${subjectHint.ifBlank { "Bangladeshi person in natural everyday attire" }}
+            Camera/Lens style: ${lensStyle.ifBlank { "35mm cinematic natural lighting" }}
+            Script:
+            ${script.take(4000)}
+
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "subjectProfile": "...",
+              "lightingAndLensNotes": "...",
+              "heroImagePrompt": "...",
+              "videoMotionPrompt": "...",
+              "negativePrompt": "...",
+              "shots": [
+                {"title": "...", "camera": "85mm close-up", "prompt": "..."}
+              ]
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val sArr = obj.optJSONArray("shots")
+        val shots = buildList {
+            if (sArr != null) {
+                for (i in 0 until sArr.length()) {
+                    val s = sArr.optJSONObject(i) ?: continue
+                    val p = s.optString("prompt").trim()
+                    if (p.isNotBlank()) {
+                        add(
+                            PhotorealShot(
+                                title = s.optString("title", "Shot ${i + 1}").trim(),
+                                camera = s.optString("camera", "35mm").trim(),
+                                prompt = p,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        val hero = obj.optString("heroImagePrompt").trim()
+        if (hero.isBlank() && shots.isEmpty()) throw IllegalStateException("Photoreal pack returned empty results.")
+        return PhotorealHumanPack(
+            subjectProfile = obj.optString("subjectProfile", "").trim(),
+            lightingAndLensNotes = obj.optString("lightingAndLensNotes", "").trim(),
+            heroImagePrompt = hero,
+            videoMotionPrompt = obj.optString("videoMotionPrompt", "").trim(),
+            negativePrompt = obj.optString("negativePrompt", "cartoon, 3d render, plastic skin, anime, extra fingers, deformed eyes, watermark").trim(),
+            shots = shots,
+            modelId = usedModel,
+        )
+    }
 }
 
 data class ScriptDoctorResult(
@@ -1887,5 +2257,78 @@ data class AudienceEngagementPack(
     val modelId: String,
 )
 
+data class CharacterBibleProfile(
+    val name: String,
+    val role: String,
+    val personality: String,
+    val catchphrase: String,
+    val ageAndTone: String,
+    val recommendedPitch: String,
+    val recommendedSpeed: String,
+    val recommendedPan: String,
+    val castingNote: String,
+)
 
+data class CharacterBibleReport(
+    val ensembleNote: String,
+    val characters: List<CharacterBibleProfile>,
+    val modelId: String,
+)
 
+data class ColdOpenOption(
+    val style: String,
+    val script: String,
+)
+
+data class ColdOpenPack(
+    val dramaticBeatNote: String,
+    val coldOpens: List<ColdOpenOption>,
+    val cliffhangerClosing: String,
+    val modelId: String,
+)
+
+data class StoryboardPanel(
+    val panelNumber: Int,
+    val sceneTitle: String,
+    val cameraShot: String,
+    val actionNote: String,
+    val imagePrompt: String,
+)
+
+data class CartoonConsistencyPack(
+    val styleLock: String,
+    val characterLockPrompt: String,
+    val negativePrompt: String,
+    val expressionSheetPrompt: String,
+    val colorPalette: String,
+    val panels: List<StoryboardPanel>,
+    val modelId: String,
+)
+
+data class ProsodyCueNote(
+    val phrase: String,
+    val cueNote: String,
+)
+
+data class HumanProsodyReport(
+    val deliverySummary: String,
+    val directedScript: String,
+    val highlights: List<ProsodyCueNote>,
+    val modelId: String,
+)
+
+data class PhotorealShot(
+    val title: String,
+    val camera: String,
+    val prompt: String,
+)
+
+data class PhotorealHumanPack(
+    val subjectProfile: String,
+    val lightingAndLensNotes: String,
+    val heroImagePrompt: String,
+    val videoMotionPrompt: String,
+    val negativePrompt: String,
+    val shots: List<PhotorealShot>,
+    val modelId: String,
+)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Campaign
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.Pin
@@ -82,6 +84,14 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -248,6 +258,29 @@ fun SingleStudioScreen(
     onOpenReadTime: () -> Unit = {},
     onOpenWatermark: () -> Unit = {},
     onOpenAudienceQuiz: () -> Unit = {},
+    onOpenGraphicEq: () -> Unit = {},
+    onOpenVoiceQuote: () -> Unit = {},
+    onOpenBrandSnippets: () -> Unit = {},
+    onOpenBeatSheet: () -> Unit = {},
+    onOpenCreativeFx: () -> Unit = {},
+    onOpenCharacterBible: () -> Unit = {},
+    onOpenNoiseGate: () -> Unit = {},
+    onOpenExciter: () -> Unit = {},
+    onOpenTeaserCutter: () -> Unit = {},
+    onOpenReadability: () -> Unit = {},
+    onOpenEpisodeMetadata: () -> Unit = {},
+    onOpenColdOpen: () -> Unit = {},
+    onOpenBdCartoonAvatar: () -> Unit = {},
+    onOpenCartoonSfx: () -> Unit = {},
+    onOpenGestureCues: () -> Unit = {},
+    onOpenBdPhraseVault: () -> Unit = {},
+    onOpenCartoonConsistency: () -> Unit = {},
+    onOpenTeleprompter: () -> Unit = {},
+    onOpenVoiceHumanizer: () -> Unit = {},
+    onOpenBdAmbience: () -> Unit = {},
+    onOpenPresenterPersonas: () -> Unit = {},
+    onOpenHumanProsody: () -> Unit = {},
+    onOpenPhotorealHuman: () -> Unit = {},
     onOpenPodcastExport: (title: String, audioPath: String, durationMs: Long, cues: List<com.example.engine.SubtitleCue>) -> Unit = { _, _, _, _ -> },
     onApplyProMasteringChain: (ProMasteringChainPreset) -> Unit = {},
     onAiConvertDialect: (BengaliDialect, () -> Unit) -> Unit = { _, _ -> },
@@ -613,6 +646,134 @@ fun SingleStudioScreen(
                         Icon(Icons.Rounded.Quiz, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Quiz AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenBrandSnippets,
+                        modifier = Modifier.testTag("studio_brand_snippets_button"),
+                    ) {
+                        Icon(Icons.Rounded.Bookmarks, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Snippets", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenVoiceQuote,
+                        modifier = Modifier.testTag("studio_voice_quote_button"),
+                    ) {
+                        Icon(Icons.Rounded.ReceiptLong, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Quote", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenBeatSheet,
+                        modifier = Modifier.testTag("studio_beat_sheet_button"),
+                    ) {
+                        Icon(Icons.Rounded.Flag, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Beat Sheet", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenCharacterBible,
+                        modifier = Modifier.testTag("studio_character_bible_button"),
+                    ) {
+                        Icon(Icons.Rounded.Groups, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cast AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenReadability,
+                        modifier = Modifier.testTag("studio_readability_button"),
+                    ) {
+                        Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Readability", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenEpisodeMetadata,
+                        modifier = Modifier.testTag("studio_metadata_button"),
+                    ) {
+                        Icon(Icons.Rounded.LibraryBooks, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Metadata", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenColdOpen,
+                        modifier = Modifier.testTag("studio_cold_open_button"),
+                    ) {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cold Open", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenBdCartoonAvatar,
+                        modifier = Modifier.testTag("studio_bd_cartoon_avatar_button"),
+                    ) {
+                        Icon(Icons.Rounded.Face, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("BD Avatar", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenCartoonSfx,
+                        modifier = Modifier.testTag("studio_cartoon_sfx_button"),
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cartoon SFX", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenGestureCues,
+                        modifier = Modifier.testTag("studio_gesture_cues_button"),
+                    ) {
+                        Icon(Icons.Rounded.MovieFilter, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Gestures", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenBdPhraseVault,
+                        modifier = Modifier.testTag("studio_bd_phrase_vault_button"),
+                    ) {
+                        Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("BD Phrases", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenCartoonConsistency,
+                        modifier = Modifier.testTag("studio_cartoon_consistency_button"),
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Lock AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenTeleprompter,
+                        modifier = Modifier.testTag("studio_teleprompter_button"),
+                    ) {
+                        Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Teleprompter", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenPresenterPersonas,
+                        modifier = Modifier.testTag("studio_presenter_personas_button"),
+                    ) {
+                        Icon(Icons.Rounded.Badge, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Personas", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenHumanProsody,
+                        modifier = Modifier.testTag("studio_human_prosody_button"),
+                    ) {
+                        Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Prosody AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenPhotorealHuman,
+                        modifier = Modifier.testTag("studio_photoreal_human_button"),
+                    ) {
+                        Icon(Icons.Rounded.MovieCreation, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Photoreal AI", style = MaterialTheme.typography.labelMedium)
                     }
                     TextButton(
                         onClick = { showImportPresetDialog = true },
@@ -1496,6 +1657,83 @@ fun SingleStudioScreen(
                             Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Watermark", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenGraphicEq,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_graphic_eq_button"),
+                        ) {
+                            Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("5-Band EQ", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenCreativeFx,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_creative_fx_button"),
+                        ) {
+                            Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Creative FX", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenNoiseGate,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_noise_gate_button"),
+                        ) {
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Noise Gate", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenExciter,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_exciter_button"),
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Exciter", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenTeaserCutter,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_teaser_cutter_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Teaser Cut", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenVoiceHumanizer,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_voice_humanizer_button"),
+                        ) {
+                            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Humanizer", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenBdAmbience,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_bd_ambience_button"),
+                        ) {
+                            Icon(Icons.Rounded.Waves, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("BD Ambience", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                     }
                 }
