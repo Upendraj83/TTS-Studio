@@ -19,7 +19,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-/** Records mono 16kHz 16-bit PCM microphone audio directly to a playable WAV file. */
+/**
+ * Records mono 16kHz 16-bit PCM microphone audio directly to a playable WAV file,
+ * streaming real-time 512-point FFT spectrum bands, oscilloscope waveform, VU/peak dBFS,
+ * dominant pitch Hz, estimated room SNR, and rolling amplitude timeline.
+ */
 class MicAudioRecorder(
     private val scope: CoroutineScope,
     private val outputDir: File,
@@ -38,6 +42,15 @@ class MicAudioRecorder(
 
     private val _elapsedMs = MutableStateFlow(0L)
     val elapsedMs: StateFlow<Long> = _elapsedMs.asStateFlow()
+
+    private val _telemetry = MutableStateFlow(AudioTelemetryFrame.SILENT)
+    val telemetry: StateFlow<AudioTelemetryFrame> = _telemetry.asStateFlow()
+
+    private val _liveSnrDb = MutableStateFlow(0f)
+    val liveSnrDb: StateFlow<Float> = _liveSnrDb.asStateFlow()
+
+    private val _timelineHistory = MutableStateFlow<List<Float>>(emptyList())
+    val timelineHistory: StateFlow<List<Float>> = _timelineHistory.asStateFlow()
 
     @SuppressLint("MissingPermission")
     fun startRecording(): Boolean {
@@ -71,24 +84,92 @@ class MicAudioRecorder(
         _isRecording.value = true
         _elapsedMs.value = 0L
         _amplitude.value = 0f
+        _telemetry.value = AudioTelemetryFrame.SILENT
+        _liveSnrDb.value = 0f
+        _timelineHistory.value = emptyList()
 
         recorder.startRecording()
         recordJob = scope.launch(Dispatchers.IO) {
             val chunk = ByteArray(minBuf)
+            val analysisRing = ShortArray(1024)
+            var ringFilled = 0
+            var noiseFloorDb = -52f
+            var speechPeakDb = -52f
+            val history = ArrayDeque<Float>(MAX_TIMELINE_BARS)
+            var lastTimelineMs = 0L
+
             while (isActive && _isRecording.value) {
                 val read = recorder.read(chunk, 0, chunk.size)
-                if (read > 0) {
+                if (read > 1) {
                     synchronized(bufferStream) {
                         bufferStream.write(chunk, 0, read)
                     }
+                    val shortCount = read / 2
+                    val bb = ByteBuffer.wrap(chunk, 0, shortCount * 2).order(ByteOrder.LITTLE_ENDIAN)
                     var peak = 0
-                    val bb = ByteBuffer.wrap(chunk, 0, read).order(ByteOrder.LITTLE_ENDIAN)
-                    while (bb.remaining() >= 2) {
-                        val s = abs(bb.short.toInt())
-                        if (s > peak) peak = s
+                    val samples = ShortArray(shortCount) {
+                        val s = bb.short
+                        val a = abs(s.toInt())
+                        if (a > peak) peak = a
+                        s
                     }
-                    _amplitude.value = (peak / 32_768f).coerceIn(0f, 1f)
-                    _elapsedMs.value = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
+                    val amp = (peak / 32_768f).coerceIn(0f, 1f)
+                    _amplitude.value = amp
+                    val nowElapsed = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
+                    _elapsedMs.value = nowElapsed
+
+                    // Maintain rolling 1024-sample window for responsive 512-point FFT analysis
+                    if (samples.size >= analysisRing.size) {
+                        samples.copyInto(
+                            destination = analysisRing,
+                            destinationOffset = 0,
+                            startIndex = samples.size - analysisRing.size,
+                            endIndex = samples.size,
+                        )
+                        ringFilled = analysisRing.size
+                    } else {
+                        val shift = samples.size
+                        analysisRing.copyInto(
+                            destination = analysisRing,
+                            destinationOffset = 0,
+                            startIndex = shift,
+                            endIndex = analysisRing.size,
+                        )
+                        samples.copyInto(
+                            destination = analysisRing,
+                            destinationOffset = analysisRing.size - shift,
+                        )
+                        ringFilled = (ringFilled + shift).coerceAtMost(analysisRing.size)
+                    }
+
+                    if (ringFilled >= 512) {
+                        val frame = RealTimeAudioAnalyzer.analyzeLiveSamples(
+                            samples = analysisRing,
+                            sampleRate = sampleRate,
+                        )
+                        _telemetry.value = frame
+
+                        // Track adaptive room noise floor vs. active speech RMS for live SNR estimate
+                        val rmsDb = frame.rmsDb
+                        if (rmsDb < noiseFloorDb || nowElapsed < 350L) {
+                            noiseFloorDb = noiseFloorDb * 0.65f + rmsDb * 0.35f
+                        } else if (rmsDb < -36f) {
+                            noiseFloorDb = noiseFloorDb * 0.96f + rmsDb * 0.04f
+                        }
+                        if (rmsDb > speechPeakDb) {
+                            speechPeakDb = speechPeakDb * 0.4f + rmsDb * 0.6f
+                        } else {
+                            speechPeakDb = speechPeakDb * 0.985f + rmsDb * 0.015f
+                        }
+                        _liveSnrDb.value = (speechPeakDb - noiseFloorDb).coerceIn(0f, 54f)
+                    }
+
+                    if (nowElapsed - lastTimelineMs >= 95L) {
+                        lastTimelineMs = nowElapsed
+                        if (history.size >= MAX_TIMELINE_BARS) history.removeFirst()
+                        history.addLast(amp)
+                        _timelineHistory.value = history.toList()
+                    }
                 }
             }
         }
@@ -113,6 +194,7 @@ class MicAudioRecorder(
         } catch (_: Exception) {
         }
         _amplitude.value = 0f
+        _telemetry.value = AudioTelemetryFrame.SILENT
 
         return withContext(Dispatchers.IO) {
             val pcmBytes = synchronized(bufferStream) { bufferStream.toByteArray() }
@@ -124,6 +206,25 @@ class MicAudioRecorder(
             WavAudioProcessor.writeWav(file, WavPcmData(sampleRate, samples))
             file
         }
+    }
+
+    /** Stops capture and discards buffered PCM without writing a WAV file. */
+    suspend fun discardRecording() {
+        if (!_isRecording.value) return
+        _isRecording.value = false
+        recordJob?.cancel()
+        recordJob?.join()
+        recordJob = null
+        val recorder = audioRecord
+        audioRecord = null
+        runCatching { recorder?.stop() }
+        runCatching { recorder?.release() }
+        synchronized(bufferStream) { bufferStream.reset() }
+        _amplitude.value = 0f
+        _elapsedMs.value = 0L
+        _telemetry.value = AudioTelemetryFrame.SILENT
+        _liveSnrDb.value = 0f
+        _timelineHistory.value = emptyList()
     }
 
     fun release() {
@@ -139,5 +240,9 @@ class MicAudioRecorder(
         } catch (_: Exception) {
         }
         audioRecord = null
+    }
+
+    companion object {
+        private const val MAX_TIMELINE_BARS = 56
     }
 }

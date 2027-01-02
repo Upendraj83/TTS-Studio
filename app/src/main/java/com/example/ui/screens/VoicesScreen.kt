@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -43,10 +44,25 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.ui.platform.LocalContext
+import com.example.data.ShareUtils
+import com.example.engine.CustomCharacter
+import com.example.engine.CustomCharacterStore
+import com.example.ui.components.CustomCharacterBuilderDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,12 +117,36 @@ fun VoicesScreen(
     onToggleFavorite: (String) -> Unit,
     onPreviewProfile: (NeuralVoiceProfile, String) -> Unit,
     onUseProfileInStudio: (NeuralVoiceProfile) -> Unit,
+    onSendProfileToDialogue: ((NeuralVoiceProfile) -> Unit)? = null,
     onAuditionVoice: (DeviceVoiceInfo) -> Unit,
     onStopAudition: () -> Unit,
     onUseInStudio: (DeviceVoiceInfo) -> Unit,
+    onSendDeviceVoiceToDialogue: ((DeviceVoiceInfo) -> Unit)? = null,
     onOpenVoiceLab: (() -> Unit)? = null,
+    customCharacters: List<CustomCharacter> = emptyList(),
+    onSaveCustomCharacter: (CustomCharacter) -> Unit = {},
+    onDeleteCustomCharacter: (String) -> Unit = {},
+    onSendCustomCharacterToDialogue: (CustomCharacter) -> Unit = {},
+    onImportCustomCharactersJson: (String) -> Unit = {},
+    onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val importCharsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (raw.isNotBlank()) {
+                onImportCustomCharactersJson(raw)
+            } else {
+                onNotify("Selected JSON file is empty.")
+            }
+        }.onFailure {
+            onNotify("Could not read JSON file.")
+        }
+    }
     var mode by rememberSaveable { mutableStateOf(DirectoryViewMode.PROFILES) }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedTone by rememberSaveable { mutableStateOf(EmotionalTone.ALL) }
@@ -115,6 +155,7 @@ fun VoicesScreen(
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var showCustomSample by rememberSaveable { mutableStateOf(false) }
     var customSampleText by rememberSaveable { mutableStateOf("") }
+    var showCharBuilder by remember { mutableStateOf(false) }
     var comparedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var localeFilter by rememberSaveable { mutableStateOf("All") }
     var offlineOnly by rememberSaveable { mutableStateOf(false) }
@@ -143,7 +184,12 @@ fun VoicesScreen(
                 p.accent.label.lowercase().contains(q) ||
                 p.localeTag.lowercase().contains(q) ||
                 p.gender.lowercase().contains(q) ||
-                (q == "bangla" && p.accent == AccentTag.BENGALI) ||
+                ((q.contains("bangla") || q.contains("bengali") || q.contains("বাংলা")) && p.accent == AccentTag.BENGALI) ||
+                ((q == "bd" || q.contains("bangladesh") || q.contains("dhaka") || q.contains("বাংলাদেশ") || q.contains("ঢাকা")) && p.localeTag.equals("bn-BD", ignoreCase = true)) ||
+                ((q.contains("family") || q.contains("পরিবার")) && p.bestFor.any { it.contains("Family") || it.contains("পরিবার") }) ||
+                ((q.contains("village") || q.contains("rural") || q.contains("গ্রাম")) && p.bestFor.any { it.contains("গ্রাম") }) ||
+                ((q.contains("city") || q.contains("urban") || q.contains("শহর")) && p.bestFor.any { it.contains("শহর") }) ||
+                (q.contains("drama") && p.tones.contains(EmotionalTone.DRAMATIC)) ||
                 p.bestFor.any { it.lowercase().contains(q) } ||
                 p.tones.any { it.label.lowercase().contains(q) }
             val matchTone = selectedTone == EmotionalTone.ALL || p.tones.contains(selectedTone)
@@ -254,6 +300,132 @@ fun VoicesScreen(
                                 maxLines = 2,
                                 modifier = Modifier.fillMaxWidth(0.76f),
                             )
+                        }
+                    }
+                }
+            }
+
+            // My Custom Characters Builder Strip
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "আমার চরিত্রসমূহ (${customCharacters.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        OutlinedButton(
+                            onClick = { showCharBuilder = true },
+                            modifier = Modifier.testTag("voices_create_character_button"),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("নতুন চরিত্র", maxLines = 1)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { importCharsLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                            modifier = Modifier.testTag("voices_import_characters_json_button"),
+                        ) {
+                            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp), tint = CyanAccent)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Import JSON", style = MaterialTheme.typography.labelMedium, color = CyanAccent)
+                        }
+                        TextButton(
+                            onClick = {
+                                val json = CustomCharacterStore.serialize(customCharacters)
+                                ShareUtils.shareSubtitleFile(
+                                    context = context,
+                                    content = json,
+                                    fileName = "bd_custom_characters.json",
+                                    mimeType = "application/json",
+                                )
+                            },
+                            enabled = customCharacters.isNotEmpty(),
+                            modifier = Modifier.testTag("voices_export_characters_json_button"),
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp), tint = MintAccent)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Export JSON", style = MaterialTheme.typography.labelMedium, color = if (customCharacters.isNotEmpty()) MintAccent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (customCharacters.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(customCharacters, key = { it.id }) { ch ->
+                                val prof = ch.toNeuralVoiceProfile()
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    tonalElevation = 1.dp,
+                                    modifier = Modifier.width(232.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = ch.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                )
+                                                Text(
+                                                    text = "${ch.role} · ${ch.ageGroup.label}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            IconButton(onClick = { onDeleteCustomCharacter(ch.id) }) {
+                                                Icon(
+                                                    Icons.Rounded.DeleteOutline,
+                                                    contentDescription = "Delete ${ch.name}",
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            TextButton(
+                                                onClick = { onPreviewProfile(prof, ch.sampleText) },
+                                            ) {
+                                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                                Text("শুনুন")
+                                            }
+                                            TextButton(
+                                                onClick = { onSendCustomCharacterToDialogue(ch) },
+                                            ) {
+                                                Icon(Icons.Rounded.Forum, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                                Text("Dialogue")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -729,6 +901,7 @@ fun VoicesScreen(
                                         if (isPlaying) onStopAudition() else onPreviewProfile(profile, customSampleText)
                                     },
                                     onUseProfile = { onUseProfileInStudio(profile) },
+                                    onSendToDialogue = onSendProfileToDialogue?.let { cb -> { cb(profile) } },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -753,6 +926,7 @@ fun VoicesScreen(
                                 if (isPlaying) onStopAudition() else onPreviewProfile(profile, customSampleText)
                             },
                             onUseProfile = { onUseProfileInStudio(profile) },
+                            onSendToDialogue = onSendProfileToDialogue?.let { cb -> { cb(profile) } },
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
@@ -891,15 +1065,33 @@ fun VoicesScreen(
                                     )
                                 }
 
-                                FilledTonalButton(
-                                    onClick = { onUseInStudio(voice) },
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = CyanAccent.copy(alpha = 0.16f),
-                                        contentColor = CyanAccent,
-                                    ),
-                                    modifier = Modifier.testTag("use_voice_${voice.localeTag}"),
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("Use in Studio")
+                                    if (onSendDeviceVoiceToDialogue != null) {
+                                        IconButton(
+                                            onClick = { onSendDeviceVoiceToDialogue(voice) },
+                                            modifier = Modifier.testTag("dialogue_voice_${voice.localeTag}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Forum,
+                                                contentDescription = "Cast ${voice.displayName} in Dialogue Lab",
+                                                tint = VioletAccent,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { onUseInStudio(voice) },
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = CyanAccent.copy(alpha = 0.16f),
+                                            contentColor = CyanAccent,
+                                        ),
+                                        modifier = Modifier.testTag("use_voice_${voice.localeTag}"),
+                                    ) {
+                                        Text("Use in Studio")
+                                    }
                                 }
                             }
                         }
@@ -907,5 +1099,15 @@ fun VoicesScreen(
                 }
             }
         }
+    }
+
+    if (showCharBuilder) {
+        CustomCharacterBuilderDialog(
+            onSave = { ch ->
+                onSaveCustomCharacter(ch)
+                showCharBuilder = false
+            },
+            onDismiss = { showCharBuilder = false },
+        )
     }
 }

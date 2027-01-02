@@ -122,6 +122,11 @@ object TextAnalyzer {
                 var volume = 0
                 var pauseMs = 350
                 var emotion = LineEmotion.NEUTRAL
+                var customVoiceOverrideId: String? = null
+                var sfxStingId: String? = null
+                var sceneAmbienceId: String? = null
+                var acousticFilter = AcousticFilter.NONE
+                var voiceMorph = VoiceMorphEffect.NONE
 
                 for (token in tokens.drop(1)) {
                     when {
@@ -135,6 +140,16 @@ object TextAnalyzer {
                             pauseMs = parseSignedInt(token.substringAfter('='), 350).coerceIn(0, 5000)
                         token.startsWith("emotion=", ignoreCase = true) ->
                             emotion = LineEmotion.fromId(token.substringAfter('=').trim())
+                        token.startsWith("voice_override=", ignoreCase = true) ->
+                            customVoiceOverrideId = token.substringAfter('=').trim().ifBlank { null }
+                        token.startsWith("sfx=", ignoreCase = true) ->
+                            sfxStingId = token.substringAfter('=').trim().ifBlank { null }
+                        token.startsWith("scene=", ignoreCase = true) ->
+                            sceneAmbienceId = token.substringAfter('=').trim().ifBlank { null }
+                        token.startsWith("fx=", ignoreCase = true) ->
+                            acousticFilter = AcousticFilter.fromId(token.substringAfter('=').trim())
+                        token.startsWith("morph=", ignoreCase = true) ->
+                            voiceMorph = VoiceMorphEffect.fromId(token.substringAfter('=').trim())
                         else -> voiceId = token
                     }
                 }
@@ -143,12 +158,17 @@ object TextAnalyzer {
                     id = UUID.randomUUID().toString(),
                     speaker = speaker,
                     text = textContent,
-                    voiceId = voiceId,
+                    voiceId = customVoiceOverrideId ?: voiceId,
                     ratePercent = rate,
                     pitchPercent = pitch,
                     volumePercent = volume,
                     pauseAfterMs = pauseMs,
                     emotionConfig = LineEmotionConfig(emotion = emotion),
+                    customVoiceOverrideId = customVoiceOverrideId,
+                    sfxStingId = sfxStingId,
+                    sceneAmbienceId = sceneAmbienceId,
+                    acousticFilter = acousticFilter,
+                    voiceMorph = voiceMorph,
                 )
                 continue
             }
@@ -181,12 +201,27 @@ object TextAnalyzer {
         return lines.joinToString("\n") { line ->
             val parts = mutableListOf(line.speaker.trim().ifBlank { "Speaker" })
             if (line.voiceId.isNotBlank()) parts += line.voiceId.trim()
+            if (!line.customVoiceOverrideId.isNullOrBlank()) {
+                parts += "voice_override=${line.customVoiceOverrideId.trim()}"
+            }
             if (line.ratePercent != 0) parts += "rate=${formatSignedPercent(line.ratePercent)}"
             if (line.pitchPercent != 0) parts += "pitch=${formatSignedHz(line.pitchPercent)}"
             if (line.volumePercent != 0) parts += "volume=${formatSignedPercent(line.volumePercent)}"
             if (line.pauseAfterMs != 350) parts += "pause=${line.pauseAfterMs}"
             if (line.emotionConfig.emotion != LineEmotion.NEUTRAL) {
                 parts += "emotion=${line.emotionConfig.emotion.id}"
+            }
+            if (!line.sfxStingId.isNullOrBlank() && line.sfxStingId != "none") {
+                parts += "sfx=${line.sfxStingId.trim()}"
+            }
+            if (!line.sceneAmbienceId.isNullOrBlank() && line.sceneAmbienceId != "none") {
+                parts += "scene=${line.sceneAmbienceId.trim()}"
+            }
+            if (line.acousticFilter != AcousticFilter.NONE) {
+                parts += "fx=${line.acousticFilter.id}"
+            }
+            if (line.voiceMorph != VoiceMorphEffect.NONE) {
+                parts += "morph=${line.voiceMorph.id}"
             }
             "[${parts.joinToString(" | ")}]: ${line.text.trim()}"
         }
@@ -266,6 +301,88 @@ object TextAnalyzer {
         val millis = safe % 1_000L
         val sep = if (comma) ',' else '.'
         return String.format(Locale.US, "%02d:%02d:%02d%c%03d", hours, minutes, seconds, sep, millis)
+    }
+
+    /** Parse standard SubRip (.SRT) text back into time-coded SubtitleCue entries. */
+    fun parseSrt(srt: String): List<SubtitleCue> {
+        if (srt.isBlank()) return emptyList()
+        val timeRegex = Regex("""(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})""")
+        val speakerRegex = Regex("""^\[([^\]]+)]\s*(.+)$""")
+        val blocks = srt.trim().split(Regex("""\r?\n\s*\r?\n"""))
+        return buildList {
+            blocks.forEach { block ->
+                val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (lines.size < 2) return@forEach
+                val timeLineIdx = lines.indexOfFirst { timeRegex.containsMatchIn(it) }
+                if (timeLineIdx < 0 || timeLineIdx >= lines.lastIndex) return@forEach
+                val match = timeRegex.find(lines[timeLineIdx]) ?: return@forEach
+                val startMs = parseTimestampMs(match.groupValues[1])
+                val endMs = parseTimestampMs(match.groupValues[2]).coerceAtLeast(startMs + 250L)
+                val rawBody = lines.drop(timeLineIdx + 1).joinToString(" ").trim()
+                if (rawBody.isEmpty()) return@forEach
+                val spkMatch = speakerRegex.matchEntire(rawBody)
+                if (spkMatch != null) {
+                    add(
+                        SubtitleCue(
+                            startMs = startMs,
+                            endMs = endMs,
+                            text = spkMatch.groupValues[2].trim(),
+                            speaker = spkMatch.groupValues[1].trim(),
+                        ),
+                    )
+                } else {
+                    add(SubtitleCue(startMs = startMs, endMs = endMs, text = rawBody))
+                }
+            }
+        }
+    }
+
+    private fun parseTimestampMs(ts: String): Long {
+        val norm = ts.replace(',', '.')
+        val parts = norm.split(':', '.')
+        if (parts.size != 4) return 0L
+        val h = parts[0].toLongOrNull() ?: 0L
+        val m = parts[1].toLongOrNull() ?: 0L
+        val s = parts[2].toLongOrNull() ?: 0L
+        val ms = parts[3].toLongOrNull() ?: 0L
+        return h * 3_600_000L + m * 60_000L + s * 1_000L + ms
+    }
+
+    /** Build standard SubRip (.SRT) cues from a transcript containing optional [MM:SS] or [HH:MM:SS] timestamps. */
+    fun buildSrtFromTranscript(transcript: String, fallbackDurationMs: Long = 30_000L): String {
+        val clean = transcript.trim()
+        if (clean.isEmpty()) return ""
+        val stampRegex = Regex("""\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})]""")
+        val rawLines = clean.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val timedEntries = mutableListOf<Triple<Long, String?, String>>()
+        for (line in rawLines) {
+            val match = stampRegex.find(line) ?: continue
+            val h = match.groupValues[1].toLongOrNull() ?: 0L
+            val m = match.groupValues[2].toLongOrNull() ?: 0L
+            val s = match.groupValues[3].toLongOrNull() ?: 0L
+            val startMs = (h * 3600L + m * 60L + s) * 1000L
+            val body = line.removeRange(match.range).trim().trimStart('-', '–', ':', ' ')
+            if (body.isEmpty()) continue
+            val colonIdx = body.indexOf(':')
+            val speaker = if (colonIdx in 1..28) body.substring(0, colonIdx).trim() else null
+            val text = if (speaker != null) body.substring(colonIdx + 1).trim() else body
+            if (text.isNotEmpty()) timedEntries.add(Triple(startMs, speaker, text))
+        }
+        val cues = if (timedEntries.isNotEmpty()) {
+            timedEntries.mapIndexed { idx, (startMs, speaker, text) ->
+                val nextStart = timedEntries.getOrNull(idx + 1)?.first
+                val estEnd = if (nextStart != null && nextStart > startMs + 400L) {
+                    nextStart
+                } else {
+                    startMs + (text.length * 65L).coerceIn(2500L, 8000L)
+                }
+                SubtitleCue(startMs = startMs, endMs = estEnd, text = text, speaker = speaker)
+            }
+        } else {
+            val estTotal = fallbackDurationMs.coerceAtLeast((clean.length * 65L).coerceIn(4000L, 600_000L))
+            buildProportionalCues(clean, estTotal)
+        }
+        return formatSrt(cues)
     }
 
     fun formatSignedPercent(value: Int): String = if (value >= 0) "+$value%" else "$value%"

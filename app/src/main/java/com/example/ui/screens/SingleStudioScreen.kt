@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,25 +29,74 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MovieCreation
+import androidx.compose.material.icons.rounded.Poll
+import androidx.compose.material.icons.rounded.Publish
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.FolderSpecial
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MovieFilter
+import androidx.compose.material.icons.rounded.Pin
+import androidx.compose.material.icons.rounded.Reply
+import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Difference
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.AssignmentInd
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.MarkChatUnread
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -68,27 +119,42 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.CustomPresetEntity
 import com.example.data.ShareUtils
+import com.example.engine.AcousticFilter
 import com.example.engine.AudioCleanupConfig
+import com.example.engine.BengaliDialect
 import com.example.engine.ClonedSpeakerModel
+import com.example.engine.VoiceMorphEffect
 import com.example.engine.DeviceVoiceInfo
+import com.example.engine.InlineScriptTags
+import com.example.engine.LineEmotion
+import com.example.engine.LineEmotionConfig
 import com.example.engine.LoudnessTarget
 import com.example.engine.MasteringPreset
 import com.example.engine.PlaybackState
 import com.example.engine.PresetShareCodec
+import com.example.engine.ProMasteringChainPreset
 import com.example.engine.TextAnalyzer
 import com.example.engine.VoicePreset
 import com.example.ui.SingleStudioUiState
 import com.example.ui.components.AiScriptAssistantSheet
 import com.example.ui.components.AudioCleanupCard
 import com.example.ui.components.AudioPlayerCard
+import com.example.ui.components.DialectConverterSheet
 import com.example.ui.components.MasteringControlsCard
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioSlider
 import com.example.ui.components.SubtitlePanel
 import com.example.ui.components.VoicePickerSheet
+import com.example.ui.components.lineEmotionColor
+import com.example.ui.components.lineEmotionIcon
+import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.CoralError
 import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.MintAccent
 import com.example.ui.theme.VioletAccent
+import com.example.engine.PronunciationRule
+import com.example.ui.components.GlobalPronunciationSheet
+import androidx.compose.runtime.mutableIntStateOf
 import java.util.Locale
 
 @Composable
@@ -107,6 +173,8 @@ fun SingleStudioScreen(
     onSynthesize: () -> Unit,
     onSavePreset: (name: String, description: String) -> Unit,
     onDeletePreset: (String) -> Unit,
+    onUpdatePreset: (id: String, name: String, description: String, overwriteTuning: Boolean) -> Unit = { _, _, _, _ -> },
+    onDuplicatePreset: (String) -> Unit = {},
     onImportPresetCode: (String) -> Unit = {},
     onSelectMasteringPreset: (MasteringPreset) -> Unit,
     onSelectLoudnessTarget: (LoudnessTarget) -> Unit,
@@ -126,13 +194,74 @@ fun SingleStudioScreen(
     onApplyCleanup: (AudioCleanupConfig) -> Unit = {},
     onAutoTrimSilence: (AudioCleanupConfig) -> Unit = {},
     onRestoreOriginalAudio: () -> Unit = {},
+    onEmotionConfigChange: (LineEmotionConfig) -> Unit = {},
+    onSendToScenesMp4: () -> Unit = {},
+    globalPronunciationRules: List<PronunciationRule> = emptyList(),
+    onAddGlobalRule: (word: String, spoken: String, locale: String) -> Unit = { _, _, _ -> },
+    onDeleteGlobalRule: (String) -> Unit = {},
+    onUpdateGlobalRule: (ruleId: String, word: String, spoken: String, locale: String) -> Unit = { _, _, _, _ -> },
+    onImportGlobalRulesJson: (String) -> Unit = {},
+    onAddStarterGlobalRules: () -> Unit = {},
+    onAddBanglaPack: () -> Unit = {},
+    onSelectAcousticFilter: (AcousticFilter) -> Unit = {},
+    onSelectVoiceMorph: (VoiceMorphEffect) -> Unit = {},
+    onPolishPacing: () -> Unit = {},
+    onConvertNumbers: () -> Unit = {},
+    onOpenVoiceCompare: () -> Unit = {},
+    onOpenTrailerBuilder: () -> Unit = {},
+    onOpenScriptVault: () -> Unit = {},
+    onOpenChapterSplitter: () -> Unit = {},
+    onOpenScriptDoctor: () -> Unit = {},
+    onOpenStoryIdeas: () -> Unit = {},
+    onOpenMicCheck: () -> Unit = {},
+    onOpenContinuityMemory: () -> Unit = {},
+    onOpenCommentReply: () -> Unit = {},
+    onOpenPronunciationTest: () -> Unit = {},
+    onApplyFadeAndTail: () -> Unit = {},
+    onOpenClipTrimmer: (title: String, audioPath: String, durationMs: Long) -> Unit = { _, _, _ -> },
+    onCompactSilenceGaps: () -> Unit = {},
+    onOpenPaceHeatmap: () -> Unit = {},
+    onOpenTitleScorer: () -> Unit = {},
+    onOpenMidRollPromo: () -> Unit = {},
+    onOpenBumperStitcher: () -> Unit = {},
+    onOpenPlatformExport: (title: String, audioPath: String) -> Unit = { _, _ -> },
+    onOpenScriptQuality: () -> Unit = {},
+    onOpenThumbnailStudio: () -> Unit = {},
+    onOpenCommunityPolls: () -> Unit = {},
+    onOpenRetentionChecker: () -> Unit = {},
+    onOpenTempoAdjuster: () -> Unit = {},
+    onOpenStereoPan: () -> Unit = {},
+    onOpenPlosiveDeBreath: () -> Unit = {},
+    onOpenScriptDiff: () -> Unit = {},
+    onOpenReleaseChecklist: () -> Unit = {},
+    onOpenSfxCuePlanner: () -> Unit = {},
+    onOpenSponsorWriter: () -> Unit = {},
+    onOpenSubtitleEditor: () -> Unit = {},
+    onOpenLoudnessAudit: () -> Unit = {},
+    onOpenRoomTone: () -> Unit = {},
+    onOpenVoiceMemos: () -> Unit = {},
+    onOpenPromoPostPack: () -> Unit = {},
+    onOpenActorCueCard: () -> Unit = {},
+    onOpenAbCompare: () -> Unit = {},
+    onOpenAutoDucking: () -> Unit = {},
+    onOpenBleepMask: () -> Unit = {},
+    onOpenReadTime: () -> Unit = {},
+    onOpenWatermark: () -> Unit = {},
+    onOpenAudienceQuiz: () -> Unit = {},
+    onOpenPodcastExport: (title: String, audioPath: String, durationMs: Long, cues: List<com.example.engine.SubtitleCue>) -> Unit = { _, _, _, _ -> },
+    onApplyProMasteringChain: (ProMasteringChainPreset) -> Unit = {},
+    onAiConvertDialect: (BengaliDialect, () -> Unit) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showVoicePicker by remember { mutableStateOf(false) }
     var showSavePresetDialog by remember { mutableStateOf(false) }
+    var editingPreset by remember { mutableStateOf<VoicePreset?>(null) }
     var showImportPresetDialog by remember { mutableStateOf(false) }
     var showAiSheet by remember { mutableStateOf(false) }
+    var showDialectSheet by remember { mutableStateOf(false) }
+    var showGlobalDict by remember { mutableStateOf(false) }
+    var targetDurationSeconds by remember { mutableIntStateOf(0) }
 
     val scriptImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -230,10 +359,12 @@ fun SingleStudioScreen(
                     }
                 }
 
-                // Offline shareable preset code strip (TTSP1:...)
+                // Offline shareable preset code strip (TTSP1:...) + quick creator tools
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TextButton(
                         onClick = {
@@ -260,12 +391,247 @@ fun SingleStudioScreen(
                         Text("Copy Code", style = MaterialTheme.typography.labelMedium)
                     }
                     TextButton(
+                        onClick = onPolishPacing,
+                        modifier = Modifier.testTag("studio_polish_pacing_button"),
+                    ) {
+                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Polish", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenScriptVault,
+                        modifier = Modifier.testTag("studio_open_vault_button"),
+                    ) {
+                        Icon(Icons.Rounded.FolderSpecial, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Vault", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onConvertNumbers,
+                        modifier = Modifier.testTag("studio_convert_numbers_button"),
+                    ) {
+                        Icon(Icons.Rounded.Pin, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("১২→কথা", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenVoiceCompare,
+                        modifier = Modifier.testTag("studio_voice_compare_button"),
+                    ) {
+                        Icon(Icons.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("A/B", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenTrailerBuilder,
+                        modifier = Modifier.testTag("studio_trailer_builder_button"),
+                    ) {
+                        Icon(Icons.Rounded.MovieFilter, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Trailer", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenChapterSplitter,
+                        modifier = Modifier.testTag("studio_open_splitter_button"),
+                    ) {
+                        Icon(Icons.Rounded.AutoStories, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Split", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenScriptDoctor,
+                        modifier = Modifier.testTag("studio_script_doctor_button"),
+                    ) {
+                        Icon(Icons.Rounded.MedicalServices, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Doctor", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenStoryIdeas,
+                        modifier = Modifier.testTag("studio_story_ideas_button"),
+                    ) {
+                        Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Ideas", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenMicCheck,
+                        modifier = Modifier.testTag("studio_mic_check_button"),
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mic Check", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenContinuityMemory,
+                        modifier = Modifier.testTag("studio_continuity_memory_button"),
+                    ) {
+                        Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Memory", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenCommentReply,
+                        modifier = Modifier.testTag("studio_comment_reply_button"),
+                    ) {
+                        Icon(Icons.Rounded.Reply, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reply", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenPronunciationTest,
+                        modifier = Modifier.testTag("studio_pron_test_button"),
+                    ) {
+                        Icon(Icons.Rounded.Spellcheck, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Test Dict", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenPaceHeatmap,
+                        modifier = Modifier.testTag("studio_pace_heatmap_button"),
+                    ) {
+                        Icon(Icons.Rounded.Speed, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Pace", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenTitleScorer,
+                        modifier = Modifier.testTag("studio_title_scorer_button"),
+                    ) {
+                        Icon(Icons.Rounded.Leaderboard, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Titles AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenMidRollPromo,
+                        modifier = Modifier.testTag("studio_midroll_button"),
+                    ) {
+                        Icon(Icons.Rounded.Campaign, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mid-Roll", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenScriptQuality,
+                        modifier = Modifier.testTag("studio_script_quality_button"),
+                    ) {
+                        Icon(Icons.Rounded.CleaningServices, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Clean & Dup", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenCommunityPolls,
+                        modifier = Modifier.testTag("studio_polls_button"),
+                    ) {
+                        Icon(Icons.Rounded.Poll, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Polls AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenRetentionChecker,
+                        modifier = Modifier.testTag("studio_retention_button"),
+                    ) {
+                        Icon(Icons.Rounded.TrendingDown, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Retention", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenThumbnailStudio,
+                        modifier = Modifier.testTag("studio_thumbnail_studio_button"),
+                    ) {
+                        Icon(Icons.Rounded.Brush, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cover Art", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenScriptDiff,
+                        modifier = Modifier.testTag("studio_script_diff_button"),
+                    ) {
+                        Icon(Icons.Rounded.Difference, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Diff", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenSfxCuePlanner,
+                        modifier = Modifier.testTag("studio_sfx_cue_button"),
+                    ) {
+                        Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cue Sheet AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenSponsorWriter,
+                        modifier = Modifier.testTag("studio_sponsor_writer_button"),
+                    ) {
+                        Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Sponsor AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenReleaseChecklist,
+                        modifier = Modifier.testTag("studio_release_checklist_button"),
+                    ) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Checklist", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenVoiceMemos,
+                        modifier = Modifier.testTag("studio_voice_memos_button"),
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Memos", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenPromoPostPack,
+                        modifier = Modifier.testTag("studio_promo_pack_button"),
+                    ) {
+                        Icon(Icons.Rounded.MarkChatUnread, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Promo AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenActorCueCard,
+                        modifier = Modifier.testTag("studio_actor_cue_button"),
+                    ) {
+                        Icon(Icons.Rounded.AssignmentInd, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cue Card", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenReadTime,
+                        modifier = Modifier.testTag("studio_read_time_button"),
+                    ) {
+                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Read Time", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onOpenAudienceQuiz,
+                        modifier = Modifier.testTag("studio_audience_quiz_button"),
+                    ) {
+                        Icon(Icons.Rounded.Quiz, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Quiz AI", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
                         onClick = { showImportPresetDialog = true },
                         modifier = Modifier.testTag("import_preset_code_button"),
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Import Code", style = MaterialTheme.typography.labelMedium)
+                    }
+                    val activeCustomPreset = presets.firstOrNull { it.id == state.activePresetId && it.isCustom }
+                    if (activeCustomPreset != null) {
+                        TextButton(
+                            onClick = { editingPreset = activeCustomPreset },
+                            modifier = Modifier.testTag("edit_custom_preset_button"),
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Edit Preset", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
@@ -285,6 +651,37 @@ fun SingleStudioScreen(
                         modifier = Modifier.weight(1f),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { showGlobalDict = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag("studio_global_dict_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RecordVoiceOver,
+                                contentDescription = "Global pronunciation dictionary",
+                                tint = CyanAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Dict (${globalPronunciationRules.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CyanAccent,
+                                maxLines = 1,
+                            )
+                        }
+                        IconButton(
+                            onClick = { showDialectSheet = true },
+                            enabled = state.text.isNotBlank() && !state.isAiBusy,
+                            modifier = Modifier.testTag("studio_dialect_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Translate,
+                                contentDescription = "Bengali Dialect Converter",
+                                tint = MintAccent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                         IconButton(
                             onClick = { showAiSheet = true },
                             modifier = Modifier.testTag("studio_ai_write_button"),
@@ -353,7 +750,31 @@ fun SingleStudioScreen(
                         .testTag("studio_text_input"),
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(InlineScriptTags.quickChips, key = { it.second }) { (label, tag) ->
+                        AssistChip(
+                            onClick = {
+                                val current = state.text.trimEnd()
+                                val updated = if (current.isEmpty()) "$tag " else "$current $tag "
+                                onTextChange(updated)
+                            },
+                            label = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                )
+                            },
+                            modifier = Modifier.testTag("studio_tag_${label.lowercase().replace(" ", "_")}"),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // Real-time text metrics strip
                 Row(
@@ -372,11 +793,121 @@ fun SingleStudioScreen(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Readability: ${metrics.readingGradeLevel}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Readability: ${metrics.readingGradeLevel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("TTS Studio Script", state.text))
+                                onNotify("Copied script to clipboard")
+                            },
+                            enabled = state.text.isNotBlank(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag("studio_copy_script_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Copy", style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(
+                            onClick = {
+                                ShareUtils.shareSubtitleFile(
+                                    context = context,
+                                    content = state.text,
+                                    fileName = "studio_script.txt",
+                                    mimeType = "text/plain",
+                                )
+                            },
+                            enabled = state.text.isNotBlank(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag("studio_export_script_txt_button"),
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, tint = MintAccent, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Export TXT", style = MaterialTheme.typography.labelSmall, color = MintAccent)
+                        }
+                    }
+                }
+
+                // Pacing target chips (30s Reel, 60s Short, 3m Pod, 10m Ep)
+                val pacingTargets = remember {
+                    listOf(
+                        30 to "30s Reel",
+                        60 to "60s Short",
+                        180 to "3m Pod",
+                        600 to "10m Ep",
+                    )
+                }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(pacingTargets, key = { it.first }) { (sec, label) ->
+                        val selected = targetDurationSeconds == sec
+                        FilterChip(
+                            selected = selected,
+                            onClick = { targetDurationSeconds = if (selected) 0 else sec },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AmberWarning.copy(alpha = 0.18f),
+                                selectedLabelColor = AmberWarning,
+                            ),
+                            modifier = Modifier.testTag("studio_pacing_target_$sec"),
+                        )
+                    }
+                }
+                if (targetDurationSeconds > 0) {
+                    val est = metrics.estimatedDurationSeconds.toFloat()
+                    val ratio = (est / targetDurationSeconds.toFloat()).coerceAtLeast(0f)
+                    val pct = (ratio * 100f).toInt()
+                    val barColor = when {
+                        ratio > 1.10f -> CoralError
+                        ratio >= 0.85f -> MintAccent
+                        else -> CyanAccent
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "Pacing: %.1fs / %ds (%d%%)", est, targetDurationSeconds, pct),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = barColor,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = when {
+                                ratio > 1.10f -> "Over target"
+                                ratio >= 0.85f -> "On target"
+                                else -> "Under target"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = barColor,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { ratio.coerceIn(0f, 1f) },
+                        color = barColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                    )
+                }
             }
         }
 
@@ -510,6 +1041,144 @@ fun SingleStudioScreen(
             }
         }
 
+        // Expressive Emotion DSP (10 AI Drama Modes)
+        item {
+            val activeEmotion = state.emotionConfig.emotion
+            val emoAccent = lineEmotionColor(activeEmotion)
+            StudioCard(modifier = Modifier.testTag("single_emotion_card")) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Emotion DSP",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = activeEmotion.shortHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = emoAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(LineEmotion.entries) { emo ->
+                            val selected = activeEmotion == emo
+                            val chipColor = lineEmotionColor(emo)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onEmotionConfigChange(state.emotionConfig.copy(emotion = emo))
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = lineEmotionIcon(emo),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                label = { Text(emo.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = chipColor.copy(alpha = 0.20f),
+                                    selectedLabelColor = chipColor,
+                                    selectedLeadingIconColor = chipColor,
+                                ),
+                                modifier = Modifier.testTag("single_emotion_${emo.id}"),
+                            )
+                        }
+                    }
+                    if (activeEmotion != LineEmotion.NEUTRAL) {
+                        StudioSlider(
+                            label = "Emotion Intensity",
+                            valueText = "${state.emotionConfig.clampedIntensity}%",
+                            value = state.emotionConfig.clampedIntensity.toFloat(),
+                            valueRange = 10f..100f,
+                            onValueChange = {
+                                onEmotionConfigChange(state.emotionConfig.copy(intensityPercent = it.toInt()))
+                            },
+                            accentColor = emoAccent,
+                            testTag = "single_emotion_intensity_slider",
+                        )
+                    }
+                }
+            }
+        }
+
+        // Acoustic Voice Filters DSP
+        item {
+            StudioCard(modifier = Modifier.testTag("single_acoustic_filter_card")) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Acoustic Filter (DSP)",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = state.acousticFilter.shortHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.acousticFilter != AcousticFilter.NONE) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(AcousticFilter.entries) { filter ->
+                            val selected = state.acousticFilter == filter
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectAcousticFilter(filter) },
+                                label = { Text(filter.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = CyanAccent.copy(alpha = 0.20f),
+                                    selectedLabelColor = CyanAccent,
+                                ),
+                                modifier = Modifier.testTag("single_fx_${filter.id}"),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Voice Changer (Morph)",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = state.voiceMorph.bnLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.voiceMorph != VoiceMorphEffect.NONE) VioletAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(VoiceMorphEffect.entries) { morph ->
+                            val selected = state.voiceMorph == morph
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectVoiceMorph(morph) },
+                                label = { Text("${morph.label}") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = VioletAccent.copy(alpha = 0.20f),
+                                    selectedLabelColor = VioletAccent,
+                                ),
+                                modifier = Modifier.testTag("single_morph_${morph.id}"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Voice Mastering FX & Loudness Normalization
         item {
             MasteringControlsCard(
@@ -603,6 +1272,261 @@ fun SingleStudioScreen(
             }
 
             item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = "Pro Mastering Chain",
+                            tint = CyanAccent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Pro Mastering Chain (DSP)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ProMasteringChainPreset.entries.forEach { preset ->
+                            OutlinedButton(
+                                onClick = { onApplyProMasteringChain(preset) },
+                                enabled = !state.isCleaningAudio,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("studio_pro_chain_${preset.id}"),
+                            ) {
+                                Text(preset.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val title = state.text.trim().lineSequence().firstOrNull()?.take(36).orEmpty().ifBlank { "Studio Episode" }
+                                onOpenPodcastExport(title, result.audioPath, result.durationMs, result.cues)
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_podcast_rss_button"),
+                        ) {
+                            Icon(Icons.Rounded.RssFeed, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("RSS & Chapters", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onApplyFadeAndTail,
+                            enabled = !state.isCleaningAudio,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_smooth_fade_button"),
+                        ) {
+                            Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Smooth Fade", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val title = state.text.trim().lineSequence().firstOrNull()?.take(36).orEmpty().ifBlank { "Studio Clip" }
+                                onOpenClipTrimmer(title, result.audioPath, result.durationMs)
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_trim_clip_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Trim Clip", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onCompactSilenceGaps,
+                            enabled = !state.isCleaningAudio,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_compact_gaps_button"),
+                        ) {
+                            Icon(Icons.Rounded.Compress, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Compact Gaps", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenBumperStitcher,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_bumpers_button"),
+                        ) {
+                            Icon(Icons.Rounded.LibraryMusic, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Bumpers", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val title = state.text.trim().lineSequence().firstOrNull()?.take(36).orEmpty().ifBlank { "Studio Master" }
+                                onOpenPlatformExport(title, result.audioPath)
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_platform_export_button"),
+                        ) {
+                            Icon(Icons.Rounded.Publish, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Export Pack", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenTempoAdjuster,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_tempo_adjuster_button"),
+                        ) {
+                            Icon(Icons.Rounded.SlowMotionVideo, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tempo DSP", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenStereoPan,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_stereo_pan_button"),
+                        ) {
+                            Icon(Icons.Rounded.Headphones, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("3D Stereo", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenPlosiveDeBreath,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_plosive_debreath_button"),
+                        ) {
+                            Icon(Icons.Rounded.Air, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("De-Pop/Breath", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenRoomTone,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_room_tone_button"),
+                        ) {
+                            Icon(Icons.Rounded.Waves, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Room Tone", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenLoudnessAudit,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_loudness_audit_button"),
+                        ) {
+                            Icon(Icons.Rounded.Speed, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("LUFS Audit", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenSubtitleEditor,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_subtitle_editor_button"),
+                        ) {
+                            Icon(Icons.Rounded.ClosedCaption, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit SRT", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAbCompare,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_ab_compare_button"),
+                        ) {
+                            Icon(Icons.Rounded.CompareArrows, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("A/B Compare", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAutoDucking,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_auto_ducking_button"),
+                        ) {
+                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = VioletAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Auto-Duck", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenBleepMask,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_bleep_mask_button"),
+                        ) {
+                            Icon(Icons.Rounded.VolumeOff, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Bleep/Mute", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenWatermark,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("studio_watermark_button"),
+                        ) {
+                            Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Watermark", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            item {
+                FilledTonalButton(
+                    onClick = onSendToScenesMp4,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = VioletAccent.copy(alpha = 0.16f),
+                        contentColor = VioletAccent,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("studio_send_to_scenes_mp4_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MovieCreation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Send to Scenes MP4 (Synced Video)",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            item {
                 AudioCleanupCard(
                     audioPath = result.audioPath,
                     durationMs = result.durationMs,
@@ -655,6 +1579,89 @@ fun SingleStudioScreen(
         )
     }
 
+    editingPreset?.let { preset ->
+        var editName by remember(preset.id) { mutableStateOf(preset.name) }
+        var editDesc by remember(preset.id) { mutableStateOf(preset.description) }
+        var overwriteTuning by remember(preset.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { editingPreset = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Manage Custom Preset") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Preset name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_preset_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = editDesc,
+                        onValueChange = { editDesc = it },
+                        label = { Text("Description") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_preset_desc_input"),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { overwriteTuning = !overwriteTuning },
+                    ) {
+                        Checkbox(
+                            checked = overwriteTuning,
+                            onCheckedChange = { overwriteTuning = it },
+                            modifier = Modifier.testTag("edit_preset_overwrite_checkbox"),
+                        )
+                        Text(
+                            text = "Overwrite with current voice & sliders",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            onClick = {
+                                onDuplicatePreset(preset.id)
+                                editingPreset = null
+                            },
+                            modifier = Modifier.testTag("duplicate_preset_button"),
+                        ) {
+                            Text("Duplicate")
+                        }
+                        TextButton(
+                            onClick = {
+                                onDeletePreset(preset.id)
+                                editingPreset = null
+                            },
+                            modifier = Modifier.testTag("dialog_delete_preset_button"),
+                        ) {
+                            Text("Delete", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdatePreset(preset.id, editName, editDesc, overwriteTuning)
+                        editingPreset = null
+                    },
+                    enabled = editName.isNotBlank(),
+                    modifier = Modifier.testTag("save_edited_preset_button"),
+                ) {
+                    Text("Save Changes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPreset = null }) { Text("Cancel") }
+            },
+        )
+    }
+
     if (showImportPresetDialog) {
         var codeInput by remember { mutableStateOf("") }
         AlertDialog(
@@ -689,6 +1696,19 @@ fun SingleStudioScreen(
         )
     }
 
+    if (showGlobalDict) {
+        GlobalPronunciationSheet(
+            rules = globalPronunciationRules,
+            onAddRule = onAddGlobalRule,
+            onDeleteRule = onDeleteGlobalRule,
+            onAddStarterPresets = onAddStarterGlobalRules,
+            onAddBanglaPack = onAddBanglaPack,
+            onUpdateRule = onUpdateGlobalRule,
+            onImportRulesJson = onImportGlobalRulesJson,
+            onDismiss = { showGlobalDict = false },
+        )
+    }
+
     if (showAiSheet) {
         AiScriptAssistantSheet(
             isDialogue = false,
@@ -704,6 +1724,16 @@ fun SingleStudioScreen(
                 onAiTranslateScript(lang) { showAiSheet = false }
             },
             onDismiss = { showAiSheet = false },
+        )
+    }
+
+    if (showDialectSheet) {
+        DialectConverterSheet(
+            isBusy = state.isAiBusy,
+            onDismiss = { showDialectSheet = false },
+            onConvert = { dialect ->
+                onAiConvertDialect(dialect) { showDialectSheet = false }
+            },
         )
     }
 }

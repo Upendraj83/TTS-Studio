@@ -20,7 +20,12 @@ enum class LineEmotion(
     JOY("joy", "Joy", "Bright lift, buoyant pace & crisp presence"),
     ANGER("anger", "Anger", "Intense punch, bold mids & tight grit"),
     SADNESS("sadness", "Sadness", "Somber warmth & slower cadence"),
-    WHISPER("whisper", "Whisper", "Airy breathy tone, rolled-off lows & hush");
+    WHISPER("whisper", "Whisper", "Airy breathy tone, rolled-off lows & hush"),
+    FEAR("fear", "Fear", "Trembling tension, breathless edge & urgency"),
+    HEARTBREAK("heartbreak", "Heartbreak", "Fragile slow vibrato & tearful warmth"),
+    SUSPENSE("suspense", "Suspense", "Hushed low-mid tension & dark mystery"),
+    HEROIC("heroic", "Heroic", "Bold chest drive, clarity & epic lift"),
+    SHOUT("shout", "Shout", "High-energy projection & tight dramatic grit");
 
     companion object {
         fun fromId(raw: String?): LineEmotion =
@@ -55,6 +60,11 @@ object EmotionModulation {
             LineEmotion.ANGER -> 14f * k
             LineEmotion.SADNESS -> -18f * k
             LineEmotion.WHISPER -> -12f * k
+            LineEmotion.FEAR -> 10f * k
+            LineEmotion.HEARTBREAK -> -22f * k
+            LineEmotion.SUSPENSE -> -15f * k
+            LineEmotion.HEROIC -> -4f * k
+            LineEmotion.SHOUT -> 16f * k
         }
         return (baseRate + delta.roundToInt()).coerceIn(-50, 100)
     }
@@ -67,6 +77,11 @@ object EmotionModulation {
             LineEmotion.ANGER -> -8f * k
             LineEmotion.SADNESS -> -14f * k
             LineEmotion.WHISPER -> 4f * k
+            LineEmotion.FEAR -> 14f * k
+            LineEmotion.HEARTBREAK -> -10f * k
+            LineEmotion.SUSPENSE -> -12f * k
+            LineEmotion.HEROIC -> -10f * k
+            LineEmotion.SHOUT -> 10f * k
         }
         return (basePitch + delta.roundToInt()).coerceIn(-50, 50)
     }
@@ -79,6 +94,11 @@ object EmotionModulation {
             LineEmotion.ANGER -> 14f * k
             LineEmotion.SADNESS -> -8f * k
             LineEmotion.WHISPER -> -18f * k
+            LineEmotion.FEAR -> -4f * k
+            LineEmotion.HEARTBREAK -> -10f * k
+            LineEmotion.SUSPENSE -> -12f * k
+            LineEmotion.HEROIC -> 12f * k
+            LineEmotion.SHOUT -> 20f * k
         }
         return (baseVolume + delta.roundToInt()).coerceIn(-50, 50)
     }
@@ -155,6 +175,74 @@ object EmotionModulation {
                 val hushGain = 1.0 - 0.22 * k
                 for (i in buf.indices) {
                     buf[i] = (dry[i] * dryMix + noise[i] * breathMix) * hushGain
+                }
+            }
+
+            LineEmotion.FEAR -> {
+                // Thin tense mids, nervous 6.8 Hz amplitude tremor, light breath edge
+                applyBiquad(buf, Biquad.highPass(sr, 210.0 + 110.0 * k, 0.8))
+                applyBiquad(buf, Biquad.peaking(sr, 1850.0, 1.3, 3.6 * k))
+                applyBiquad(buf, Biquad.peaking(sr, 3400.0, 1.0, 2.8 * k))
+                val rng = Random(13)
+                val tremorDepth = 0.24 * k
+                val tremorOmega = 2.0 * PI * 6.8 / sr
+                for (i in buf.indices) {
+                    val lfo = 1.0 - tremorDepth * 0.5 + tremorDepth * 0.5 * sin(i * tremorOmega)
+                    val flutter = 1.0 + (rng.nextDouble() * 2.0 - 1.0) * 0.03 * k
+                    buf[i] *= lfo * flutter
+                }
+            }
+
+            LineEmotion.HEARTBREAK -> {
+                // Warm somber lows, rolled-off highs, slow fragile 4.4 Hz vocal tremor
+                applyBiquad(buf, Biquad.lowPass(sr, 6400.0 - 2900.0 * k, 0.72))
+                applyBiquad(buf, Biquad.lowShelf(sr, 260.0, 3.2 * k))
+                applyBiquad(buf, Biquad.peaking(sr, 950.0, 1.2, -2.0 * k))
+                val depth = 0.19 * k
+                val omega = 2.0 * PI * 4.4 / sr
+                val atten = 1.0 - 0.16 * k
+                for (i in buf.indices) {
+                    val swell = 1.0 - depth * 0.5 + depth * 0.5 * sin(i * omega)
+                    buf[i] *= swell * atten
+                }
+            }
+
+            LineEmotion.SUSPENSE -> {
+                // Dark cinematic focus: low-mid brooding weight, hushed top end, subtle proximity boost
+                applyBiquad(buf, Biquad.highPass(sr, 70.0, 0.707))
+                applyBiquad(buf, Biquad.lowShelf(sr, 190.0, 3.8 * k))
+                applyBiquad(buf, Biquad.peaking(sr, 3200.0, 1.1, 2.2 * k))
+                applyBiquad(buf, Biquad.lowPass(sr, 5600.0 - 1400.0 * k, 0.75))
+                val drive = 1.0 + 0.45 * k
+                val norm = 1.0 / tanh(drive)
+                val hush = 1.0 - 0.14 * k
+                for (i in buf.indices) {
+                    buf[i] = tanh(buf[i] * drive) * norm * hush
+                }
+            }
+
+            LineEmotion.HEROIC -> {
+                // Confident chest resonance, articulate upper presence, smooth broadcast glue
+                applyBiquad(buf, Biquad.highPass(sr, 75.0, 0.707))
+                applyBiquad(buf, Biquad.lowShelf(sr, 165.0, 3.6 * k))
+                applyBiquad(buf, Biquad.peaking(sr, 2800.0, 0.9, 3.4 * k))
+                applyBiquad(buf, Biquad.highShelf(sr, 5200.0, 2.4 * k))
+                val drive = 1.0 + 0.85 * k
+                val norm = 1.0 / tanh(drive)
+                for (i in buf.indices) {
+                    buf[i] = tanh(buf[i] * drive) * norm * (0.98 + 0.12 * k)
+                }
+            }
+
+            LineEmotion.SHOUT -> {
+                // Projecting midrange cut, tight energy compression, aggressive soft-clip edge
+                applyBiquad(buf, Biquad.highPass(sr, 150.0, 0.75))
+                applyBiquad(buf, Biquad.peaking(sr, 1250.0, 1.0, 4.8 * k))
+                applyBiquad(buf, Biquad.peaking(sr, 2900.0, 0.9, 6.0 * k))
+                val drive = 1.0 + 2.4 * k
+                val norm = 1.0 / tanh(drive)
+                for (i in buf.indices) {
+                    buf[i] = tanh(buf[i] * drive) * norm * (0.98 + 0.16 * k)
                 }
             }
         }

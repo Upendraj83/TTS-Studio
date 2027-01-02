@@ -1,7 +1,10 @@
 package com.example.ui.components
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,20 +12,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MovieCreation
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,8 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ShareUtils
+import com.example.engine.AudiogramAspectRatio
+import com.example.engine.AudiogramCaptionPosition
+import com.example.engine.AudiogramExportConfig
+import com.example.engine.AudiogramVisualMode
 import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.MintAccent
 import com.example.ui.theme.VioletAccent
@@ -43,7 +62,8 @@ import java.io.File
 
 /**
  * Publishing & distribution export panel for a project mix:
- *  - 9:16 MP4 Audiogram video with animated PCM waveform & burned-in captions
+ *  - 9:16 Reels or 16:9 YouTube MP4 Audiogram with live FFT spectrum / wave bars,
+ *    optional cover image, caption placement & Unicode/Bengali caption rendering
  *  - ZIP Publishing Bundle (WAV + M4A + SRT + VTT + Script + Chapters + Show Notes + Stems)
  *  - Direct Save-As WAV / M4A pickers via Android SAF CreateDocument
  */
@@ -56,9 +76,17 @@ fun PublishingExportCard(
     lastAudiogramPath: String?,
     isExportingBundle: Boolean,
     lastBundlePath: String?,
+    audiogramConfig: AudiogramExportConfig = AudiogramExportConfig(),
+    audiogramCoverLabel: String? = null,
+    onSelectAspectRatio: (AudiogramAspectRatio) -> Unit = {},
+    onSelectVisualMode: (AudiogramVisualMode) -> Unit = {},
+    onSelectCaptionPosition: (AudiogramCaptionPosition) -> Unit = {},
+    onWatermarkChange: (String) -> Unit = {},
+    onPickCoverUri: (Uri) -> Unit = {},
+    onClearCover: () -> Unit = {},
     onExportAudiogram: () -> Unit,
     onExportBundle: () -> Unit,
-    onSaveMasterM4aToUri: (android.net.Uri) -> Unit,
+    onSaveMasterM4aToUri: (Uri) -> Unit,
     onNotify: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,6 +95,7 @@ fun PublishingExportCard(
         projectName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "tts_project" }
     }
     var pendingFileToSave by remember { mutableStateOf<File?>(null) }
+    var showVideoPreview by remember { mutableStateOf(false) }
 
     val saveGenericLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
@@ -86,6 +115,12 @@ fun PublishingExportCard(
         if (uri != null) onSaveMasterM4aToUri(uri)
     }
 
+    val coverPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) onPickCoverUri(uri)
+    }
+
     StudioCard(modifier = modifier.testTag("publishing_export_card")) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -100,14 +135,124 @@ fun PublishingExportCard(
                 )
                 Column {
                     Text(
-                        text = "Publish & Bundle Export",
+                        text = "Publish & Video Export",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = "MP4 audiogram video, full stems ZIP & direct Save As",
+                        text = "9:16 Reels or 16:9 YouTube MP4 with FFT, cover art & stems ZIP",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // Video format, visualizer style & caption position chips
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AudiogramAspectRatio.entries) { ratio ->
+                    FilterChip(
+                        selected = audiogramConfig.aspectRatio == ratio,
+                        onClick = { onSelectAspectRatio(ratio) },
+                        label = { Text(ratio.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanAccent.copy(alpha = 0.18f),
+                            selectedLabelColor = CyanAccent,
+                        ),
+                        modifier = Modifier.testTag("video_ratio_${ratio.id}"),
+                    )
+                }
+                items(AudiogramVisualMode.entries) { mode ->
+                    FilterChip(
+                        selected = audiogramConfig.visualMode == mode,
+                        onClick = { onSelectVisualMode(mode) },
+                        label = { Text(mode.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = VioletAccent.copy(alpha = 0.18f),
+                            selectedLabelColor = VioletAccent,
+                        ),
+                        modifier = Modifier.testTag("video_mode_${mode.id}"),
+                    )
+                }
+                items(AudiogramCaptionPosition.entries) { pos ->
+                    FilterChip(
+                        selected = audiogramConfig.captionPosition == pos,
+                        onClick = { onSelectCaptionPosition(pos) },
+                        label = { Text("Sub: ${pos.label}") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MintAccent.copy(alpha = 0.16f),
+                            selectedLabelColor = MintAccent,
+                        ),
+                        modifier = Modifier.testTag("video_sub_pos_${pos.id}"),
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = audiogramConfig.watermarkText,
+                onValueChange = { onWatermarkChange(it.take(32)) },
+                label = { Text("Channel Watermark (Optional)") },
+                placeholder = { Text("e.g. Dhaka Drama Studio") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("video_watermark_input"),
+            )
+
+            // Optional cover image picker (zero-permission Photo Picker)
+            if (audiogramCoverLabel.isNullOrBlank()) {
+                FilledTonalButton(
+                    onClick = {
+                        coverPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("pick_video_cover_button"),
+                ) {
+                    Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Cover Image (Optional)", maxLines = 1)
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CyanAccent.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.35f)),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Image,
+                            contentDescription = null,
+                            tint = CyanAccent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Cover: $audiogramCoverLabel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CyanAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = onClearCover,
+                            modifier = Modifier.testTag("clear_video_cover_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Remove cover image",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -183,7 +328,7 @@ fun PublishingExportCard(
                 )
             }
 
-            // Share / Save actions for completed Audiogram MP4
+            // Preview / Share / Save actions for completed Audiogram MP4
             if (!lastAudiogramPath.isNullOrBlank() && File(lastAudiogramPath).exists()) {
                 val mp4File = File(lastAudiogramPath)
                 Row(
@@ -191,26 +336,49 @@ fun PublishingExportCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilledTonalButton(
+                        onClick = { showVideoPreview = true },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = CyanAccent.copy(alpha = 0.16f),
+                            contentColor = CyanAccent,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("preview_audiogram_button"),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Preview", maxLines = 1)
+                    }
+                    FilledTonalButton(
                         onClick = {
                             ShareUtils.shareBinaryFile(context, mp4File, "$projectName Audiogram", "video/mp4", "Share Audiogram")
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share MP4", maxLines = 1)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Share", maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = {
                             pendingFileToSave = mp4File
-                            saveGenericLauncher.launch("${slug}_audiogram.mp4")
+                            saveGenericLauncher.launch("${slug}_${audiogramConfig.aspectRatio.id}.mp4")
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Rounded.SaveAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save MP4", maxLines = 1)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Save", maxLines = 1)
                     }
+                }
+                if (showVideoPreview) {
+                    Mp4PreviewDialog(
+                        videoFile = mp4File,
+                        title = "$projectName (${audiogramConfig.aspectRatio.label})",
+                        isLandscape = audiogramConfig.aspectRatio.width > audiogramConfig.aspectRatio.height,
+                        onDismiss = { showVideoPreview = false },
+                    )
                 }
             }
 

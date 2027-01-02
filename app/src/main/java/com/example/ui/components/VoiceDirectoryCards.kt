@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -241,6 +242,7 @@ fun NeuralVoiceProfileCard(
     onToggleCompare: () -> Unit,
     onPreviewToggle: () -> Unit,
     onUseProfile: () -> Unit,
+    onSendToDialogue: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val accent = profileAccentColor(profile.colorSlot)
@@ -518,6 +520,30 @@ fun NeuralVoiceProfileCard(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
+                }
+            }
+
+            if (onSendToDialogue != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                FilledTonalButton(
+                    onClick = onSendToDialogue,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = VioletAccent.copy(alpha = 0.14f),
+                        contentColor = VioletAccent,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("profile_send_dialogue_${profile.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Forum,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cast in Dialogue Lab", maxLines = 1, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

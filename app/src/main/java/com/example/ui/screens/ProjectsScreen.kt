@@ -75,8 +75,14 @@ import com.example.data.ProjectEntity
 import com.example.data.ProjectLineEntity
 import com.example.data.ShareUtils
 import com.example.data.StudioRepository
+import com.example.engine.AudiogramAspectRatio
+import com.example.engine.AudiogramCaptionPosition
+import com.example.engine.AudiogramVisualMode
 import com.example.engine.ClonedSpeakerModel
+import com.example.engine.CustomSoundItem
 import com.example.engine.DeviceVoiceInfo
+import com.example.engine.DramaAmbienceBed
+import com.example.engine.DramaSfxSting
 import com.example.engine.LineEmotionConfig
 import com.example.engine.LineMasteringStage
 import com.example.engine.LoudnessTarget
@@ -89,6 +95,7 @@ import com.example.ui.CloudSyncState
 import com.example.ui.ProjectEditorUiState
 import com.example.ui.components.AiDirectorCard
 import com.example.ui.components.AudioPlayerCard
+import com.example.ui.components.CustomSoundLibrarySection
 import com.example.ui.components.EmptyStudioPlaceholder
 import com.example.ui.components.MasteringControlsCard
 import com.example.ui.components.PublishingExportCard
@@ -99,10 +106,15 @@ import com.example.ui.components.TimelineMixerBlock
 import com.example.ui.components.TimelineOverviewScrubber
 import com.example.ui.components.TimelineSubtitleExportCard
 import com.example.ui.components.VoicePickerSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import com.example.ui.components.GlobalPronunciationSheet
+import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.MintAccent
 import com.example.ui.theme.VioletAccent
+import java.util.Locale
 import java.text.DateFormat
 import java.util.Date
 
@@ -137,11 +149,29 @@ fun ProjectsScreen(
     onUpdateSpeakerGain: (speaker: String, gainDb: Float) -> Unit,
     onAddRule: (word: String, spoken: String, locale: String) -> Unit,
     onDeleteRule: (String) -> Unit,
+    globalPronunciationRules: List<PronunciationRule> = emptyList(),
+    onAddGlobalRule: (word: String, spoken: String, locale: String) -> Unit = { _, _, _ -> },
+    onDeleteGlobalRule: (String) -> Unit = {},
+    onUpdateGlobalRule: (ruleId: String, word: String, spoken: String, locale: String) -> Unit = { _, _, _, _ -> },
+    onImportGlobalRulesJson: (String) -> Unit = {},
+    onAddStarterGlobalRules: () -> Unit = {},
+    onAddBanglaPack: () -> Unit = {},
     onPickBgMusicUri: (Uri) -> Unit,
     onUseLastMusicTrack: () -> Unit,
     onClearBgMusic: () -> Unit,
     onUpdateBgMusicGain: (Float) -> Unit,
     onUpdateBgDuckDepth: (Float) -> Unit,
+    onSelectAmbienceBed: (DramaAmbienceBed) -> Unit = {},
+    onSelectOpeningSting: (DramaSfxSting) -> Unit = {},
+    onUpdateLineSfxSting: (String, DramaSfxSting) -> Unit = { _, _ -> },
+    onPreviewSfxSting: (DramaSfxSting) -> Unit = {},
+    onPreviewAmbienceBed: (DramaAmbienceBed) -> Unit = {},
+    onSelectVideoRatio: (AudiogramAspectRatio) -> Unit = {},
+    onSelectVideoMode: (AudiogramVisualMode) -> Unit = {},
+    onSelectCaptionPos: (AudiogramCaptionPosition) -> Unit = {},
+    onVideoWatermarkChange: (String) -> Unit = {},
+    onPickVideoCoverUri: (Uri) -> Unit = {},
+    onClearVideoCover: () -> Unit = {},
     onSelectMasteringPreset: (MasteringPreset) -> Unit,
     onSelectLoudnessTarget: (LoudnessTarget) -> Unit,
     onSyncFromCloud: () -> Unit,
@@ -166,6 +196,11 @@ fun ProjectsScreen(
     clonedModels: List<ClonedSpeakerModel> = emptyList(),
     lineCloneModels: Map<String, String> = emptyMap(),
     onUpdateLineCloneModel: (ProjectLineEntity, String?) -> Unit = { _, _ -> },
+    customSounds: List<CustomSoundItem> = emptyList(),
+    onImportCustomSound: (Uri, Boolean) -> Unit = { _, _ -> },
+    onSelectCustomAmbience: (CustomSoundItem?) -> Unit = {},
+    onPreviewCustomSound: (CustomSoundItem) -> Unit = {},
+    onDeleteCustomSound: (String) -> Unit = {},
     onLoadSampleProject: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -197,11 +232,29 @@ fun ProjectsScreen(
             onUpdateSpeakerGain = onUpdateSpeakerGain,
             onAddRule = onAddRule,
             onDeleteRule = onDeleteRule,
+            globalPronunciationRules = globalPronunciationRules,
+            onAddGlobalRule = onAddGlobalRule,
+            onDeleteGlobalRule = onDeleteGlobalRule,
+            onUpdateGlobalRule = onUpdateGlobalRule,
+            onImportGlobalRulesJson = onImportGlobalRulesJson,
+            onAddStarterGlobalRules = onAddStarterGlobalRules,
+            onAddBanglaPack = onAddBanglaPack,
             onPickBgMusicUri = onPickBgMusicUri,
             onUseLastMusicTrack = onUseLastMusicTrack,
             onClearBgMusic = onClearBgMusic,
             onUpdateBgMusicGain = onUpdateBgMusicGain,
             onUpdateBgDuckDepth = onUpdateBgDuckDepth,
+            onSelectAmbienceBed = onSelectAmbienceBed,
+            onSelectOpeningSting = onSelectOpeningSting,
+            onUpdateLineSfxSting = onUpdateLineSfxSting,
+            onPreviewSfxSting = onPreviewSfxSting,
+            onPreviewAmbienceBed = onPreviewAmbienceBed,
+            onSelectVideoRatio = onSelectVideoRatio,
+            onSelectVideoMode = onSelectVideoMode,
+            onSelectCaptionPos = onSelectCaptionPos,
+            onVideoWatermarkChange = onVideoWatermarkChange,
+            onPickVideoCoverUri = onPickVideoCoverUri,
+            onClearVideoCover = onClearVideoCover,
             onSelectMasteringPreset = onSelectMasteringPreset,
             onSelectLoudnessTarget = onSelectLoudnessTarget,
             onRenderAndMix = onRenderAndMix,
@@ -223,6 +276,11 @@ fun ProjectsScreen(
             clonedModels = clonedModels,
             lineCloneModels = lineCloneModels,
             onUpdateLineCloneModel = onUpdateLineCloneModel,
+            customSounds = customSounds,
+            onImportCustomSound = onImportCustomSound,
+            onSelectCustomAmbience = onSelectCustomAmbience,
+            onPreviewCustomSound = onPreviewCustomSound,
+            onDeleteCustomSound = onDeleteCustomSound,
             modifier = modifier,
         )
     } else {
@@ -357,6 +415,12 @@ private fun ProjectsListView(
                         Text("Import", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
+
+                Text(
+                    text = "Backup covers projects, presets, global dict, phrasebook & cloned models (v1 compatible).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 CloudSyncStatusBanner(
                     cloudSyncState = cloudSyncState,
@@ -522,11 +586,29 @@ private fun ProjectEditorView(
     onUpdateSpeakerGain: (String, Float) -> Unit,
     onAddRule: (String, String, String) -> Unit,
     onDeleteRule: (String) -> Unit,
+    globalPronunciationRules: List<PronunciationRule> = emptyList(),
+    onAddGlobalRule: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteGlobalRule: (String) -> Unit = {},
+    onUpdateGlobalRule: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onImportGlobalRulesJson: (String) -> Unit = {},
+    onAddStarterGlobalRules: () -> Unit = {},
+    onAddBanglaPack: () -> Unit = {},
     onPickBgMusicUri: (Uri) -> Unit,
     onUseLastMusicTrack: () -> Unit,
     onClearBgMusic: () -> Unit,
     onUpdateBgMusicGain: (Float) -> Unit,
     onUpdateBgDuckDepth: (Float) -> Unit,
+    onSelectAmbienceBed: (DramaAmbienceBed) -> Unit = {},
+    onSelectOpeningSting: (DramaSfxSting) -> Unit = {},
+    onUpdateLineSfxSting: (String, DramaSfxSting) -> Unit = { _, _ -> },
+    onPreviewSfxSting: (DramaSfxSting) -> Unit = {},
+    onPreviewAmbienceBed: (DramaAmbienceBed) -> Unit = {},
+    onSelectVideoRatio: (AudiogramAspectRatio) -> Unit = {},
+    onSelectVideoMode: (AudiogramVisualMode) -> Unit = {},
+    onSelectCaptionPos: (AudiogramCaptionPosition) -> Unit = {},
+    onVideoWatermarkChange: (String) -> Unit = {},
+    onPickVideoCoverUri: (Uri) -> Unit = {},
+    onClearVideoCover: () -> Unit = {},
     onSelectMasteringPreset: (MasteringPreset) -> Unit,
     onSelectLoudnessTarget: (LoudnessTarget) -> Unit,
     onRenderAndMix: () -> Unit,
@@ -548,10 +630,16 @@ private fun ProjectEditorView(
     clonedModels: List<ClonedSpeakerModel> = emptyList(),
     lineCloneModels: Map<String, String> = emptyMap(),
     onUpdateLineCloneModel: (ProjectLineEntity, String?) -> Unit = { _, _ -> },
+    customSounds: List<CustomSoundItem> = emptyList(),
+    onImportCustomSound: (Uri, Boolean) -> Unit = { _, _ -> },
+    onSelectCustomAmbience: (CustomSoundItem?) -> Unit = {},
+    onPreviewCustomSound: (CustomSoundItem) -> Unit = {},
+    onDeleteCustomSound: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showRules by remember { mutableStateOf(false) }
+    var showGlobalDict by remember { mutableStateOf(false) }
     var showMixer by remember { mutableStateOf(false) }
     var showBgMusic by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
@@ -672,9 +760,31 @@ private fun ProjectEditorView(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Rounded.Spellcheck, contentDescription = null, tint = CyanAccent)
-                        Text("Pronunciation Dictionary (${rules.size})", style = MaterialTheme.typography.titleSmall)
+                        Column {
+                            Text(
+                                text = "Pronunciation (Project: ${rules.size} · Global: ${globalPronunciationRules.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                            )
+                            val overrideCount = remember(rules, globalPronunciationRules) {
+                                val gKeys = globalPronunciationRules.map {
+                                    "${it.word.trim().lowercase(Locale.US)}|${it.locale.trim().lowercase(Locale.US)}"
+                                }.toSet()
+                                rules.count {
+                                    "${it.word.trim().lowercase(Locale.US)}|${it.locale.trim().lowercase(Locale.US)}" in gKeys
+                                }
+                            }
+                            if (overrideCount > 0) {
+                                Text(
+                                    text = "$overrideCount project override(s) active",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmberWarning,
+                                )
+                            }
+                        }
                     }
                     Icon(
                         imageVector = if (showRules) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -683,26 +793,62 @@ private fun ProjectEditorView(
                 }
 
                 AnimatedVisibility(visible = showRules) {
+                    val globalKeys = remember(globalPronunciationRules) {
+                        globalPronunciationRules.map {
+                            "${it.word.trim().lowercase(Locale.US)}|${it.locale.trim().lowercase(Locale.US)}"
+                        }.toSet()
+                    }
                     Column(
                         modifier = Modifier.padding(top = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        OutlinedButton(
+                            onClick = { showGlobalDict = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("project_edit_global_dict_button"),
+                        ) {
+                            Icon(
+                                Icons.Rounded.RecordVoiceOver,
+                                contentDescription = null,
+                                tint = CyanAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                "Edit Global Dict (${globalPronunciationRules.size})",
+                                color = CyanAccent,
+                            )
+                        }
                         rules.forEach { rule ->
+                            val isOverride = "${rule.word.trim().lowercase(Locale.US)}|${rule.locale.trim().lowercase(Locale.US)}" in globalKeys
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isOverride) AmberWarning.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant,
+                                ),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "${rule.word} → ${rule.spoken}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MintAccent,
-                                        modifier = Modifier.weight(1f),
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${rule.word} → ${rule.spoken}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MintAccent,
+                                        )
+                                        if (isOverride) {
+                                            Text(
+                                                text = "Overrides global",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = AmberWarning,
+                                            )
+                                        }
+                                    }
                                     if (rule.locale.isNotBlank()) {
                                         Text(
                                             text = rule.locale,
@@ -947,6 +1093,79 @@ private fun ProjectEditorView(
                             onValueChange = onUpdateBgDuckDepth,
                             accentColor = CyanAccent,
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Scene Ambient Beds (প্রকৃতি, বাড়ি, রাস্তা, স্কুল)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (editorState.ambienceBed != DramaAmbienceBed.NONE) {
+                                TextButton(
+                                    onClick = { onPreviewAmbienceBed(editorState.ambienceBed) },
+                                    modifier = Modifier.testTag("projects_preview_ambience_button"),
+                                ) {
+                                    Text("Preview", style = MaterialTheme.typography.labelSmall, color = MintAccent)
+                                }
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(DramaAmbienceBed.entries) { bed ->
+                                FilterChip(
+                                    selected = editorState.ambienceBed == bed,
+                                    onClick = { onSelectAmbienceBed(bed) },
+                                    label = { Text(bed.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = VioletAccent.copy(alpha = 0.20f),
+                                        selectedLabelColor = VioletAccent,
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("drama_bed_${bed.id}"),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Opening Drama SFX Sting (tap to set & preview)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(DramaSfxSting.entries) { sting ->
+                                FilterChip(
+                                    selected = editorState.openingSting == sting,
+                                    onClick = {
+                                        onSelectOpeningSting(sting)
+                                        if (sting != DramaSfxSting.NONE) onPreviewSfxSting(sting)
+                                    },
+                                    label = { Text(sting.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CoralError.copy(alpha = 0.18f),
+                                        selectedLabelColor = CoralError,
+                                    ),
+                                    modifier = Modifier.testTag("drama_sting_${sting.id}"),
+                                )
+                            }
+                        }
+
+                        CustomSoundLibrarySection(
+                            items = customSounds,
+                            selectedAmbienceId = editorState.customAmbienceId,
+                            selectedSfxId = null,
+                            onImportSound = onImportCustomSound,
+                            onSelectAmbience = onSelectCustomAmbience,
+                            onSelectSfx = { item ->
+                                if (item != null) onPreviewCustomSound(item)
+                            },
+                            onPreviewSound = onPreviewCustomSound,
+                            onDeleteSound = onDeleteCustomSound,
+                        )
                     }
                 }
             }
@@ -1020,6 +1239,14 @@ private fun ProjectEditorView(
                     lastAudiogramPath = editorState.lastAudiogramPath,
                     isExportingBundle = editorState.isExportingBundle,
                     lastBundlePath = editorState.lastBundlePath,
+                    audiogramConfig = editorState.audiogramConfig,
+                    audiogramCoverLabel = editorState.audiogramCoverLabel,
+                    onSelectAspectRatio = onSelectVideoRatio,
+                    onSelectVisualMode = onSelectVideoMode,
+                    onSelectCaptionPosition = onSelectCaptionPos,
+                    onWatermarkChange = onVideoWatermarkChange,
+                    onPickCoverUri = onPickVideoCoverUri,
+                    onClearCover = onClearVideoCover,
                     onExportAudiogram = onExportAudiogram,
                     onExportBundle = onExportZipBundle,
                     onSaveMasterM4aToUri = onSaveMasterM4aUri,
@@ -1127,10 +1354,13 @@ private fun ProjectEditorView(
                     voiceLabel = voiceLabel,
                     emotionConfig = emotionConfig,
                     masteringStage = masteringStage,
+                    sfxSting = editorState.lineSfxStings[line.id] ?: DramaSfxSting.NONE,
                     isPreviewing = editorState.previewingLineId == line.id,
                     onUpdateLine = onUpdateLine,
                     onUpdateEmotion = { onUpdateLineEmotion(line, it) },
                     onUpdateMasteringStage = { onUpdateLineMasteringStage(line, it) },
+                    onUpdateSfxSting = { onUpdateLineSfxSting(line.id, it) },
+                    onPreviewSfxSting = onPreviewSfxSting,
                     onPreviewLine = { onPreviewLine(line) },
                     onTogglePlayTake = onTogglePlay,
                     onPickVoice = { pickerLine = line },
@@ -1175,6 +1405,19 @@ private fun ProjectEditorView(
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+
+    if (showGlobalDict) {
+        GlobalPronunciationSheet(
+            rules = globalPronunciationRules,
+            onAddRule = onAddGlobalRule,
+            onDeleteRule = onDeleteGlobalRule,
+            onAddStarterPresets = onAddStarterGlobalRules,
+            onAddBanglaPack = onAddBanglaPack,
+            onUpdateRule = onUpdateGlobalRule,
+            onImportRulesJson = onImportGlobalRulesJson,
+            onDismiss = { showGlobalDict = false },
+        )
     }
 
     pickerLine?.let { line ->

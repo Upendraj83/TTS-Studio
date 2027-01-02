@@ -1,15 +1,18 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,15 +29,19 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -43,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,8 +62,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.engine.AcousticFilter
 import com.example.engine.DialogueCastPreset
+import com.example.engine.VoiceMorphEffect
 import com.example.engine.DialogueLine
+import com.example.engine.DramaAmbienceBed
+import com.example.engine.DramaSfxSting
 import com.example.engine.LineEmotion
 import com.example.engine.TextAnalyzer
 import com.example.ui.theme.AmberWarning
@@ -220,6 +232,16 @@ fun DialogueTurnBubble(
     onTextChange: (String) -> Unit,
     onCycleSpeaker: () -> Unit,
     onSelectEmotion: (LineEmotion) -> Unit,
+    onUpdatePacing: (ratePercent: Int, pitchPercent: Int, pauseAfterMs: Int) -> Unit = { _, _, _ -> },
+    onPickTurnVoice: (() -> Unit)? = null,
+    onClearTurnVoiceOverride: () -> Unit = {},
+    voiceOverrideLabel: String? = null,
+    onSelectLineSfx: (DramaSfxSting) -> Unit = {},
+    onSelectLineScene: (DramaAmbienceBed) -> Unit = {},
+    onPreviewLineSfx: (DramaSfxSting) -> Unit = {},
+    onPreviewLineScene: (DramaAmbienceBed) -> Unit = {},
+    onSelectAcousticFilter: (AcousticFilter) -> Unit = {},
+    onSelectVoiceMorph: (VoiceMorphEffect) -> Unit = {},
     onPreviewTurn: () -> Unit,
     onMoveTurn: (Int) -> Unit,
     onDeleteTurn: () -> Unit,
@@ -227,7 +249,14 @@ fun DialogueTurnBubble(
 ) {
     val accent = DialogueSpeakerPalette[speakerIndex % DialogueSpeakerPalette.size]
     val alignEnd = speakerIndex % 2 == 1
-    var textDraft by remember(line.id, line.text) { mutableStateOf(line.text) }
+    var textDraft by remember(turnIndex, line.text) { mutableStateOf(line.text) }
+    var showPacingDrawer by remember(turnIndex) { mutableStateOf(false) }
+    val activeLineSfx = remember(line.sfxStingId) { DramaSfxSting.fromId(line.sfxStingId) }
+    val activeLineScene = remember(line.sceneAmbienceId) { DramaAmbienceBed.fromId(line.sceneAmbienceId) }
+    val hasPacingOverride = line.ratePercent != 0 || line.pitchPercent != 0 || line.pauseAfterMs != 350 ||
+        activeLineSfx != DramaSfxSting.NONE || activeLineScene != DramaAmbienceBed.NONE ||
+        line.acousticFilter != AcousticFilter.NONE || line.voiceMorph != VoiceMorphEffect.NONE
+    val hasVoiceOverride = !line.customVoiceOverrideId.isNullOrBlank()
 
     Row(
         modifier = modifier
@@ -421,6 +450,278 @@ fun DialogueTurnBubble(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Compact Voice & Pacing summary strip + expand toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val summaryParts = buildList {
+                        if (hasVoiceOverride) add("Custom Voice")
+                        if (activeLineScene != DramaAmbienceBed.NONE) add("Scene: ${activeLineScene.label.substringBefore(" ·")}")
+                        if (activeLineSfx != DramaSfxSting.NONE) add("SFX: ${activeLineSfx.label.substringBefore(" ·")}")
+                        if (line.ratePercent != 0) add("Rate ${TextAnalyzer.formatSignedPercent(line.ratePercent)}")
+                        if (line.pitchPercent != 0) add("Pitch ${TextAnalyzer.formatSignedHz(line.pitchPercent)}")
+                        add("Pause ${line.pauseAfterMs}ms")
+                    }
+                    Text(
+                        text = summaryParts.joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                        color = if (hasVoiceOverride || hasPacingOverride) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { showPacingDrawer = !showPacingDrawer },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("dialogue_tune_turn_$turnIndex"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = if (showPacingDrawer || hasPacingOverride || hasVoiceOverride) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (showPacingDrawer) "Hide" else "Voice & Pace",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (showPacingDrawer || hasPacingOverride || hasVoiceOverride) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = showPacingDrawer) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Per-line voice override control
+                        if (onPickTurnVoice != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Line Voice Override",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = voiceOverrideLabel ?: "Speaker Default ($presetLabel)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (hasVoiceOverride) AmberWarning else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (hasVoiceOverride) {
+                                        TextButton(
+                                            onClick = onClearTurnVoiceOverride,
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("dialogue_reset_voice_turn_$turnIndex"),
+                                        ) {
+                                            Text("Reset", style = MaterialTheme.typography.labelSmall, color = AmberWarning)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = onPickTurnVoice,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("dialogue_pick_voice_turn_$turnIndex"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.RecordVoiceOver,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Change", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Quick pause cadence chips
+                        val pausePresets = remember {
+                            listOf(
+                                150 to "Tight 150ms",
+                                350 to "Natural 350ms",
+                                700 to "Beat 700ms",
+                                1200 to "Dramatic 1.2s",
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(pausePresets, key = { it.first }) { (ms, label) ->
+                                val selected = line.pauseAfterMs == ms
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onUpdatePacing(line.ratePercent, line.pitchPercent, ms) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MintAccent.copy(alpha = 0.18f),
+                                        selectedLabelColor = MintAccent,
+                                    ),
+                                    modifier = Modifier.testTag("dialogue_pause_${turnIndex}_$ms"),
+                                )
+                            }
+                        }
+
+                        StudioSlider(
+                            label = "Line Rate Offset",
+                            valueText = TextAnalyzer.formatSignedPercent(line.ratePercent),
+                            value = line.ratePercent.toFloat(),
+                            valueRange = -50f..100f,
+                            onValueChange = { onUpdatePacing(it.toInt(), line.pitchPercent, line.pauseAfterMs) },
+                            accentColor = CyanAccent,
+                            testTag = "dialogue_rate_slider_$turnIndex",
+                        )
+                        StudioSlider(
+                            label = "Line Pitch Offset",
+                            valueText = TextAnalyzer.formatSignedHz(line.pitchPercent),
+                            value = line.pitchPercent.toFloat(),
+                            valueRange = -50f..50f,
+                            onValueChange = { onUpdatePacing(line.ratePercent, it.toInt(), line.pauseAfterMs) },
+                            accentColor = VioletAccent,
+                            testTag = "dialogue_pitch_slider_$turnIndex",
+                        )
+                        StudioSlider(
+                            label = "Pause After Line",
+                            valueText = "${line.pauseAfterMs} ms",
+                            value = line.pauseAfterMs.toFloat(),
+                            valueRange = 0f..2500f,
+                            onValueChange = { onUpdatePacing(line.ratePercent, line.pitchPercent, (it / 50f).toInt() * 50) },
+                            accentColor = MintAccent,
+                            testTag = "dialogue_pause_slider_$turnIndex",
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = "Switch Scene Ambience (এই লাইনের দৃশ্য পরিবর্তন)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(DramaAmbienceBed.entries, key = { "scene_${turnIndex}_${it.id}" }) { bed ->
+                                val selected = activeLineScene == bed
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        onSelectLineScene(bed)
+                                        if (bed != DramaAmbienceBed.NONE) onPreviewLineScene(bed)
+                                    },
+                                    label = { Text(bed.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MintAccent.copy(alpha = 0.2f),
+                                        selectedLabelColor = MintAccent,
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Line SFX Cue (এই লাইনের শুরুতে SFX)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(DramaSfxSting.entries, key = { "sfx_${turnIndex}_${it.id}" }) { sting ->
+                                val selected = activeLineSfx == sting
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        onSelectLineSfx(sting)
+                                        if (sting != DramaSfxSting.NONE) onPreviewLineSfx(sting)
+                                    },
+                                    label = { Text(sting.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = VioletAccent.copy(alpha = 0.2f),
+                                        selectedLabelColor = VioletAccent,
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Acoustic Voice Filter (ফোন / রেডিও / ইকো)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(AcousticFilter.entries, key = { "fx_${turnIndex}_${it.id}" }) { filter ->
+                                val selected = line.acousticFilter == filter
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectAcousticFilter(filter) },
+                                    label = { Text(filter.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
+                                        selectedLabelColor = CyanAccent,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("dialogue_fx_${turnIndex}_${filter.id}"),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Voice Changer (ভূত / রোবট / শিশু / ফিসফিসানি)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(VoiceMorphEffect.entries, key = { "morph_${turnIndex}_${it.id}" }) { morph ->
+                                val selected = line.voiceMorph == morph
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectVoiceMorph(morph) },
+                                    label = { Text(morph.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = VioletAccent.copy(alpha = 0.22f),
+                                        selectedLabelColor = VioletAccent,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("dialogue_morph_${turnIndex}_${morph.id}"),
+                                )
+                            }
+                        }
+
+                        if (hasPacingOverride) {
+                            TextButton(
+                                onClick = { onUpdatePacing(0, 0, 350) },
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .testTag("dialogue_reset_pacing_turn_$turnIndex"),
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Reset Pacing", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -437,12 +738,14 @@ fun AlternatingTurnComposer(
     nextSpeakerPresetLabel: String,
     nextSpeakerColor: Color,
     onSelectNextSpeaker: (String) -> Unit,
-    onAddTurn: (speaker: String, text: String, emotion: LineEmotion) -> Unit,
+    onAddTurn: (speaker: String, text: String, emotion: LineEmotion, ratePercent: Int, pauseAfterMs: Int) -> Unit,
     onAutoAlternateAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
     var selectedEmotion by remember { mutableStateOf(LineEmotion.NEUTRAL) }
+    var selectedRate by remember { mutableIntStateOf(0) }
+    var selectedPauseMs by remember { mutableIntStateOf(350) }
 
     StudioCard(modifier = modifier) {
         Row(
@@ -531,6 +834,36 @@ fun AlternatingTurnComposer(
             }
         }
 
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Quick pacing selector for newly appended alternating turns
+        val rateChips = remember { listOf(-15 to "Slow -15%", 0 to "Normal", 15 to "Brisk +15%") }
+        val pauseChips = remember { listOf(150 to "150ms", 350 to "350ms", 700 to "700ms", 1200 to "1.2s") }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(rateChips, key = { "r_${it.first}" }) { (r, label) ->
+                FilterChip(
+                    selected = selectedRate == r,
+                    onClick = { selectedRate = r },
+                    label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CyanAccent.copy(alpha = 0.18f),
+                        selectedLabelColor = CyanAccent,
+                    ),
+                )
+            }
+            items(pauseChips, key = { "p_${it.first}" }) { (ms, label) ->
+                FilterChip(
+                    selected = selectedPauseMs == ms,
+                    onClick = { selectedPauseMs = ms },
+                    label = { Text("Gap $label", style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MintAccent.copy(alpha = 0.18f),
+                        selectedLabelColor = MintAccent,
+                    ),
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
@@ -557,7 +890,7 @@ fun AlternatingTurnComposer(
                 onClick = {
                     val cleaned = draft.trim()
                     if (cleaned.isNotEmpty()) {
-                        onAddTurn(nextSpeaker, cleaned, selectedEmotion)
+                        onAddTurn(nextSpeaker, cleaned, selectedEmotion, selectedRate, selectedPauseMs)
                         draft = ""
                         selectedEmotion = LineEmotion.NEUTRAL
                     }

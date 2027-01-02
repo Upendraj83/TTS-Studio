@@ -89,6 +89,20 @@ object RealTimeAudioAnalyzer {
         decoded
     }
 
+    /** Analyze a live microphone PCM chunk directly into FFT spectrum bands, oscilloscope, and VU/peak levels. */
+    fun analyzeLiveSamples(
+        samples: ShortArray,
+        sampleRate: Int,
+        bandOut: FloatArray = FloatArray(AudioTelemetryFrame.BAND_COUNT),
+        waveOut: FloatArray = FloatArray(AudioTelemetryFrame.WAVE_POINTS),
+    ): AudioTelemetryFrame {
+        if (samples.isEmpty()) return AudioTelemetryFrame.SILENT
+        val pcm = WavPcmData(sampleRate.coerceAtLeast(8000), samples)
+        val centerIdx = samples.size / 2
+        val posMs = (centerIdx.toLong() * 1000L) / pcm.sampleRate.toLong()
+        return analyzeFrame(pcm, posMs, bandOut, waveOut)
+    }
+
     /** Analyze one real-time frame centered at [positionMs] into FFT bands, scope, and VU/peak levels. */
     fun analyzeFrame(
         pcm: WavPcmData?,

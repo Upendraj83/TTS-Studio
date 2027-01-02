@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +36,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,9 +83,10 @@ import com.example.ui.components.CloneConvergenceChart
 import com.example.ui.components.CloneLearnedEqStrip
 import com.example.ui.components.CloneSimilarityGauge
 import com.example.ui.components.EmptyStudioPlaceholder
-import com.example.ui.components.LiveRecordingMeterCanvas
+import com.example.ui.components.NeuralVoiceRecorderConsole
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioSlider
+import com.example.ui.components.VoiceCloneRecordingWizardDialog
 import com.example.ui.components.VoicePickerSheet
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CoralError
@@ -109,6 +111,8 @@ fun VoiceCloningStudioScreen(
     onSelectBaseVoice: (String) -> Unit,
     onStartRecording: () -> Unit,
     onStopAndAddClip: () -> Unit,
+    onStopAndAddLabeledClip: (String?, String?) -> Unit = { _, _ -> onStopAndAddClip() },
+    onDiscardRecording: () -> Unit = {},
     onImportClipUri: (Uri) -> Unit,
     onRemoveClip: (String) -> Unit,
     onUpdateHyperparams: (CloneTrainingHyperparams) -> Unit,
@@ -127,11 +131,14 @@ fun VoiceCloningStudioScreen(
     onCycleSpeed: () -> Unit,
     onToggleLoop: () -> Unit,
     onShareM4a: (String, String) -> Unit,
+    onExportModelsJson: (List<ClonedSpeakerModel>, String) -> Unit = { _, _ -> },
+    onImportModelsJsonUri: (Uri) -> Unit = {},
     onNotify: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showVoicePicker by remember { mutableStateOf(false) }
+    var showRecordingWizard by remember { mutableStateOf(false) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -144,6 +151,12 @@ fun VoiceCloningStudioScreen(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) onImportClipUri(uri)
+    }
+
+    val jsonImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) onImportModelsJsonUri(uri)
     }
 
     val consistency = remember(state.clips) {
@@ -276,6 +289,28 @@ fun VoiceCloningStudioScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+
+                    Button(
+                        onClick = { showRecordingWizard = true },
+                        enabled = !state.isRecording && !state.isTraining,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanAccent,
+                            contentColor = Color(0xFF04141D),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("clone_launch_wizard_button"),
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Guided Recording Wizard (EN / বাংলা)",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -303,93 +338,46 @@ fun VoiceCloningStudioScreen(
                         )
                     }
 
-                    AnimatedVisibility(visible = state.isRecording) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LiveRecordingMeterCanvas(
-                                amplitude = state.recordingAmplitude,
-                                isRecording = state.isRecording,
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                            )
-                            Text(
-                                text = "Recording reference clip · ${TextAnalyzer.formatShortDuration(state.recordingElapsedMs)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CoralError,
-                            )
-                        }
-                    }
+                    NeuralVoiceRecorderConsole(
+                        isRecording = state.isRecording,
+                        telemetry = state.recordingTelemetry,
+                        liveSnrDb = state.recordingSnrDb,
+                        timelineHistory = state.recordingTimeline,
+                        elapsedMs = state.recordingElapsedMs,
+                        isAnalyzing = state.isAnalyzingClip,
+                        recordButtonLabel = "Record Sample",
+                        stopButtonLabel = "Stop & Add Clip",
+                        canRecord = state.clips.size < 8,
+                        onStartRecord = {
+                            val hasPerm = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasPerm) onStartRecording()
+                            else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        onStopRecord = onStopAndAddClip,
+                        onDiscardRecord = onDiscardRecording,
+                        errorMessage = state.errorMessage,
+                        recordTestTag = "clone_record_button",
+                        stopTestTag = "clone_stop_record_button",
+                    )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    FilledTonalButton(
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        enabled = !state.isRecording && !state.isAnalyzingClip && state.clips.size < 8,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = VioletAccent.copy(alpha = 0.16f),
+                            contentColor = VioletAccent,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("clone_import_button"),
                     ) {
-                        if (state.isRecording) {
-                            Button(
-                                onClick = onStopAndAddClip,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = CoralError,
-                                    contentColor = Color.White,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("clone_stop_record_button"),
-                            ) {
-                                Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Stop & Add", maxLines = 1)
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = {
-                                    val hasPerm = ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.RECORD_AUDIO,
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                    if (hasPerm) onStartRecording()
-                                    else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                },
-                                enabled = !state.isAnalyzingClip && state.clips.size < 8,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = CyanAccent.copy(alpha = 0.16f),
-                                    contentColor = CyanAccent,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("clone_record_button"),
-                            ) {
-                                Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Record Clip", maxLines = 1)
-                            }
-                        }
-
-                        FilledTonalButton(
-                            onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                            enabled = !state.isRecording && !state.isAnalyzingClip && state.clips.size < 8,
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = VioletAccent.copy(alpha = 0.16f),
-                                contentColor = VioletAccent,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("clone_import_button"),
-                        ) {
-                            Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Import Audio", maxLines = 1)
-                        }
-                    }
-
-                    if (state.isAnalyzingClip) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CyanAccent)
-                            Text("Extracting acoustic embedding & SNR…", style = MaterialTheme.typography.labelSmall)
-                        }
+                        Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import Audio Sample", maxLines = 1)
                     }
 
                     if (state.clips.isEmpty()) {
@@ -774,12 +762,46 @@ fun VoiceCloningStudioScreen(
 
         // 5. Saved Custom Speaker Models Library
         item {
-            Text(
-                text = "Saved Custom Speaker Models (${savedModels.size})",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Saved Custom Speaker Models (${savedModels.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { jsonImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("clone_import_json_button"),
+                    ) {
+                        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import JSON", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { onExportModelsJson(savedModels, "cloned_voice_models") },
+                        enabled = savedModels.isNotEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("clone_export_all_json_button"),
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export All", maxLines = 1)
+                    }
+                }
+            }
         }
 
         if (savedModels.isEmpty()) {
@@ -825,6 +847,16 @@ fun VoiceCloningStudioScreen(
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(
+                                onClick = { onExportModelsJson(listOf(model), "clone_${model.name}") },
+                                modifier = Modifier.testTag("export_clone_model_${model.id}"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Share,
+                                    contentDescription = "Export ${model.name} JSON",
+                                    tint = CyanAccent,
                                 )
                             }
                             IconButton(
@@ -877,6 +909,34 @@ fun VoiceCloningStudioScreen(
             },
             onAudition = { onAuditionVoice(it.id) },
             onDismiss = { showVoicePicker = false },
+        )
+    }
+
+    if (showRecordingWizard) {
+        VoiceCloneRecordingWizardDialog(
+            state = state,
+            voices = voices,
+            playback = playback,
+            onModelNameChange = onModelNameChange,
+            onSelectBaseVoice = onSelectBaseVoice,
+            onStartRecording = onStartRecording,
+            onStopAndAddLabeledClip = onStopAndAddLabeledClip,
+            onDiscardRecording = onDiscardRecording,
+            onUpdateHyperparams = onUpdateHyperparams,
+            onAnalyzeWithAi = onAnalyzeWithAi,
+            onTrainModel = onTrainModel,
+            onTestTextChange = onTestTextChange,
+            onSynthesizePreview = onSynthesizePreview,
+            onSaveModel = onSaveModel,
+            onDeployAsPreset = onDeployAsPreset,
+            onAuditionVoice = onAuditionVoice,
+            onTogglePlay = onTogglePlay,
+            onSeek = onSeek,
+            onCycleSpeed = onCycleSpeed,
+            onToggleLoop = onToggleLoop,
+            onShareM4a = onShareM4a,
+            onNotify = onNotify,
+            onDismiss = { showRecordingWizard = false },
         )
     }
 }

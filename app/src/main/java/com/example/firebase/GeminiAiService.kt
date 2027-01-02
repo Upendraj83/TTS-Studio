@@ -18,14 +18,21 @@ import com.google.firebase.ai.type.SpeechConfig
 import com.example.data.ProjectLineEntity
 import com.example.engine.ChapterMarker
 import com.example.engine.CloneAiAnalysis
+import com.example.engine.DocumentAnalysisResult
 import com.example.engine.ImpulseResponsePreset
 import com.example.engine.LineDirectionSuggestion
 import com.example.engine.LineEmotion
 import com.example.engine.ParametricEqPreset
+import com.example.engine.PreparedDocument
 import com.example.engine.ProjectShowNotes
+import com.example.engine.PublishingKitResult
 import com.example.engine.SubtitleCue
 import com.example.engine.TimelineDirectionPlan
 import com.example.engine.VoiceAiInsight
+import com.google.firebase.ai.type.AspectRatio
+import com.google.firebase.ai.type.ImageConfig
+import com.google.firebase.ai.type.ImagePart
+import com.google.firebase.ai.type.ImageSize
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.TextPart
 import com.google.firebase.ai.type.ThinkingLevel
@@ -491,7 +498,7 @@ class GeminiAiService(private val exportsDir: File) {
                         properties = mapOf(
                             "lineIndex" to Schema.integer(description = "Zero-based index of the input line."),
                             "emotion" to Schema.enumeration(
-                                values = listOf("neutral", "joy", "anger", "sadness", "whisper"),
+                                values = listOf("neutral", "joy", "anger", "sadness", "whisper", "fear", "heartbreak", "suspense", "heroic", "shout"),
                                 description = "Best emotional delivery for the line.",
                             ),
                             "intensityPercent" to Schema.integer(description = "Emotion intensity from 25 to 95."),
@@ -770,4 +777,1115 @@ class GeminiAiService(private val exportsDir: File) {
             modelId = usedModel,
         )
     }
+
+    // --------------------------------------------------------- Document & File Analysis
+
+    private val documentAnalysisSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "title" to Schema.string(description = "Clean short title describing the document."),
+                "executiveSummary" to Schema.string(description = "Clear 3-4 sentence summary grounded strictly in the attached document."),
+                "keyPoints" to Schema.array(
+                    description = "4 to 7 concise key takeaways from the document.",
+                    items = Schema.string(),
+                ),
+                "extractedData" to Schema.array(
+                    description = "Notable structured facts, figures, dates, metrics, or action items (max 8 items).",
+                    items = Schema.string(),
+                ),
+                "suggestedNarrationScript" to Schema.string(
+                    description = "Engaging 60-110 word spoken voiceover narration script summarizing the document cleanly for TTS.",
+                ),
+            ),
+        )
+    }
+
+    private fun createDocumentAnalysisModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = documentAnalysisSchema
+                maxOutputTokens = 8192
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            },
+        )
+
+    /** Analyze a PDF, Office (.docx/.xlsx/.pptx), CSV, Markdown, or text file via Firebase AI Logic. */
+    suspend fun analyzeDocument(doc: PreparedDocument): DocumentAnalysisResult {
+        val instruction = """
+            Analyze the attached ${doc.sourceKindLabel} ("${doc.fileName}").
+            Ground every claim strictly in the document contents — do not invent facts.
+            Return a structured executive summary, key takeaways, notable figures/dates/action items,
+            and a crisp spoken narration script suitable for Text-to-Speech voiceover.
+        """.trimIndent()
+
+        val payload = content {
+            val bytes = doc.pdfOrRawBytes
+            if (bytes != null) {
+                inlineData(bytes, doc.mimeType)
+            } else {
+                text("Document contents (${doc.fileName}):\n\n${doc.extractedText.orEmpty()}")
+            }
+            text(instruction)
+        }
+
+        val primary = createDocumentAnalysisModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+        val fallback = createDocumentAnalysisModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+        var usedModel = "gemini-4-hydrogen"
+        val rawJson = runWithFallback(primary, fallback) { model ->
+            usedModel = if (model === primary) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (rawJson.isBlank()) throw IllegalStateException("Document analysis returned empty response.")
+        val root = JSONObject(rawJson)
+
+        fun readList(key: String): List<String> = buildList {
+            val arr = root.optJSONArray(key) ?: return@buildList
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim()
+                if (item.isNotEmpty()) add(item)
+            }
+        }
+
+        return DocumentAnalysisResult(
+            title = root.optString("title", doc.fileName).ifBlank { doc.fileName },
+            executiveSummary = root.optString("executiveSummary", "").trim(),
+            keyPoints = readList("keyPoints"),
+            extractedData = readList("extractedData"),
+            suggestedNarrationScript = root.optString("suggestedNarrationScript", "").trim(),
+            modelId = usedModel,
+        )
+    }
+
+    /** Stream a grounded answer to a follow-up question about an attached document. */
+    suspend fun askDocumentQuestionStream(
+        doc: PreparedDocument,
+        question: String,
+        onChunk: (accumulatedText: String) -> Unit,
+    ): Pair<String, String> {
+        require(question.isNotBlank()) { "Enter a question about the document." }
+        val payload = content {
+            val bytes = doc.pdfOrRawBytes
+            if (bytes != null) {
+                inlineData(bytes, doc.mimeType)
+            } else {
+                text("Document contents (${doc.fileName}):\n\n${doc.extractedText.orEmpty()}")
+            }
+            text(
+                "Answer the following question concisely and accurately using ONLY the attached document. " +
+                    "If the answer is not in the document, say so clearly.\n\nQuestion: ${question.trim()}",
+            )
+        }
+
+        var usedModel = "gemini-4-hydrogen"
+        val answer = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    sb.append(delta)
+                    onChunk(sb.toString())
+                }
+            }
+            sb.toString().trim()
+        }
+        if (answer.isBlank()) throw IllegalStateException("Document Q&A returned an empty answer.")
+        return answer to usedModel
+    }
+
+    /** Convert an analyzed document into a lively 2-speaker podcast dialogue script. */
+    suspend fun generatePodcastFromDocument(
+        doc: PreparedDocument,
+        language: String = "English",
+    ): Pair<String, String> {
+        val localeTag = if (language.contains("Bengali", true) || language.contains("বাংলা")) "bn-BD" else "en-US"
+        val prompt = """
+            Turn the attached ${doc.sourceKindLabel} ("${doc.fileName}") into a natural, engaging 2-speaker podcast discussion in $language.
+            Use Host and Guest speakers. Ground every fact strictly in the attached document.
+            Format EVERY line strictly as:
+            [Host | $localeTag]: Spoken line
+            [Guest | $localeTag]: Spoken line
+            Write 8 to 12 concise, vivid lines ready for Text-to-Speech synthesis.
+            Output ONLY the formatted script lines with no markdown or preamble.
+        """.trimIndent()
+
+        val payload = content {
+            val bytes = doc.pdfOrRawBytes
+            if (bytes != null) {
+                inlineData(bytes, doc.mimeType)
+            } else {
+                text("Document contents (${doc.fileName}):\n\n${doc.extractedText.orEmpty()}")
+            }
+            text(prompt)
+        }
+
+        var usedModel = "gemini-4-hydrogen"
+        val script = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (script.isBlank()) throw IllegalStateException("Podcast script generation returned empty output.")
+        return script to usedModel
+    }
+
+    // --------------------------------------------------------- AI Scene Art (Nano Banana 2.1)
+
+    /** Generate or restyle scene artwork via gemini-nano-banana-2.1 (Firebase AI Logic). */
+    suspend fun generateSceneImage(
+        prompt: String,
+        inputBitmap: Bitmap? = null,
+        isLandscape: Boolean = false,
+    ): Pair<Bitmap, String> {
+        require(prompt.isNotBlank()) { "Describe the scene you want to generate." }
+        val modelId = "gemini-nano-banana-2.1"
+        val model = Firebase.ai.generativeModel(
+            modelName = modelId,
+            generationConfig = generationConfig {
+                responseModalities = listOf(ResponseModality.IMAGE)
+                imageConfig = ImageConfig.builder()
+                    .setAspectRatio(if (isLandscape) AspectRatio.LANDSCAPE_16x9 else AspectRatio.PORTRAIT_9x16)
+                    .setImageSize(ImageSize.SIZE_1K)
+                    .build()
+            },
+        )
+        val requestContent = content {
+            if (inputBitmap != null) image(inputBitmap)
+            text(prompt.trim())
+        }
+        val response = withTimeout(60_000L) {
+            model.generateContent(requestContent)
+        }
+        val bitmap = response.candidates.firstOrNull()
+            ?.content?.parts?.filterIsInstance<ImagePart>()
+            ?.firstOrNull()?.image
+            ?: throw IllegalStateException("No image was returned by $modelId. ${response.text.orEmpty()}".trim())
+        return bitmap to modelId
+    }
+
+    // --------------------------------------------------------- YouTube & Reels Publishing Kit
+
+    private val publishingKitSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "titles" to Schema.array(
+                    description = "3 catchy, high-CTR titles tailored for YouTube / Reels / Shorts.",
+                    items = Schema.string(),
+                ),
+                "hookLine" to Schema.string(
+                    description = "One compelling 1-sentence opening hook for the first 3 seconds.",
+                ),
+                "description" to Schema.string(
+                    description = "Engaging 3-5 sentence SEO-friendly description summarizing the episode.",
+                ),
+                "hashtags" to Schema.array(
+                    description = "8 to 12 relevant hashtags starting with #.",
+                    items = Schema.string(),
+                ),
+            ),
+        )
+    }
+
+    private fun createPublishingKitModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = publishingKitSchema
+                maxOutputTokens = 2048
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            },
+        )
+
+    /** Generate YouTube/Reels titles, hook, description, and hashtags via Firebase AI Logic. */
+    suspend fun generatePublishingKit(
+        title: String,
+        scriptOrSummary: String,
+        preferBengali: Boolean = true,
+    ): PublishingKitResult {
+        val langLabel = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            Create a complete YouTube / Reels / Audio Drama publishing kit in $langLabel.
+            Episode Title / Hint: ${title.ifBlank { "Audio Story" }}
+            Script / Content Summary:
+            ${scriptOrSummary.take(4000)}
+
+            Return 3 scroll-stopping titles, 1 short opening hook line, an SEO-friendly description, and 8-12 relevant hashtags (each starting with #).
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        val primary = createPublishingKitModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+        val fallback = createPublishingKitModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+        var usedModel = "gemini-4-hydrogen"
+        val rawJson = runWithFallback(primary, fallback) { model ->
+            usedModel = if (model === primary) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (rawJson.isBlank()) throw IllegalStateException("Publishing kit generation returned empty response.")
+        val root = JSONObject(rawJson)
+        val titlesArr = root.optJSONArray("titles")
+        val titles = buildList {
+            if (titlesArr != null) {
+                for (i in 0 until titlesArr.length()) {
+                    val t = titlesArr.optString(i).trim()
+                    if (t.isNotBlank()) add(t)
+                }
+            }
+        }.ifEmpty { listOf(title.ifBlank { "Audio Story" }) }
+
+        val tagsArr = root.optJSONArray("hashtags")
+        val hashtags = buildList {
+            if (tagsArr != null) {
+                for (i in 0 until tagsArr.length()) {
+                    val raw = tagsArr.optString(i).trim()
+                    if (raw.isNotBlank()) add(if (raw.startsWith("#")) raw else "#$raw")
+                }
+            }
+        }
+
+        return PublishingKitResult(
+            titles = titles,
+            hookLine = root.optString("hookLine", "").trim(),
+            description = root.optString("description", "").trim(),
+            hashtags = hashtags,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate a punchy 15–30 second dramatic promo/teaser trailer script from a longer story. */
+    suspend fun generateTrailerScript(
+        sourceStory: String,
+        tone: String = "Suspense / Thriller",
+        preferBengali: Boolean = true,
+    ): Pair<String, String> {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            Turn the following story or dialogue into an intense, hook-driven 15 to 30 second audio trailer / teaser script in $lang.
+            Tone: $tone.
+            Include an irresistible opening hook, 3-5 short punchy dramatic lines (no spoilers!), and a cliffhanger call-to-action at the end.
+            Output ONLY the spoken trailer lines ready for Text-to-Speech (use [Narrator]: / [Character]: tags only if dialogue fits).
+
+            Source story:
+            ${sourceStory.take(4000)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val textOut = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (textOut.isBlank()) throw IllegalStateException("Trailer generation returned empty output.")
+        return textOut to usedModel
+    }
+
+    /** Analyze pacing/hooks and tighten or rewrite a script to match a target spoken duration. */
+    suspend fun analyzeScriptDoctor(
+        script: String,
+        targetDurationLabel: String,
+        preserveDialogueSyntax: Boolean = false,
+    ): ScriptDoctorResult {
+        val syntaxRule = if (preserveDialogueSyntax) {
+            "Preserve [Speaker | ...]: dialogue syntax strictly on every line."
+        } else {
+            "Output clean spoken narration paragraphs ready for Text-to-Speech."
+        }
+        val prompt = """
+            You are a senior audio drama & podcast script doctor. Analyze the script below and rewrite it for maximum retention.
+            Target duration: $targetDurationLabel.
+            $syntaxRule
+            Keep the same language as the input script (Bengali if Bengali, English if English).
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "hookScore": 82,
+              "diagnosis": ["short actionable bullet 1", "bullet 2", "bullet 3"],
+              "rewrittenScript": "full tightened/improved script"
+            }
+
+            Script:
+            ${script.take(4500)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val diagArr = obj.optJSONArray("diagnosis")
+        val diagList = buildList {
+            if (diagArr != null) {
+                for (i in 0 until diagArr.length()) {
+                    val s = diagArr.optString(i).trim()
+                    if (s.isNotBlank()) add(s)
+                }
+            }
+        }
+        return ScriptDoctorResult(
+            hookScore = obj.optInt("hookScore", 75).coerceIn(1, 100),
+            diagnosis = diagList.ifEmpty { listOf("Tightened pacing and strengthened the opening hook.") },
+            rewrittenScript = obj.optString("rewrittenScript", script).trim().ifBlank { script },
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate 5 viral audio story concepts with 3-second opening hooks. */
+    suspend fun generateStoryIdeas(
+        genre: String,
+        preferBengali: Boolean = true,
+    ): Pair<List<StoryIdeaItem>, String> {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            Generate 5 original, gripping short audio story ideas for genre "$genre" in $lang.
+            Each idea must have a catchy title, a punchy 3-second spoken opening hook, and a 2-sentence plot synopsis.
+            Respond ONLY with a valid JSON array (no markdown fences):
+            [
+              {"title": "...", "hook": "...", "premise": "..."}
+            ]
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val arr = org.json.JSONArray(extractJsonArray(raw))
+        val ideas = buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val t = obj.optString("title").trim()
+                val h = obj.optString("hook").trim()
+                val p = obj.optString("premise").trim()
+                if (t.isNotBlank() && h.isNotBlank()) {
+                    add(StoryIdeaItem(title = t, hook = h, premise = p))
+                }
+            }
+        }
+        if (ideas.isEmpty()) throw IllegalStateException("No story ideas returned.")
+        return ideas to usedModel
+    }
+
+    /** Extract character profiles, plot facts, and unresolved cliffhangers from an episode script. */
+    suspend fun extractSeriesMemory(
+        seriesTitle: String,
+        script: String,
+    ): Pair<SeriesMemoryDraft, String> {
+        val prompt = """
+            You are a continuity editor for a serialized audio drama.
+            Analyze the script below for series "${seriesTitle.ifBlank { "Untitled Series" }}" and summarize canon memory so future episodes stay consistent.
+            Keep the same language as the script (Bengali if Bengali, English if English).
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "characters": "key characters, relationships, speech traits",
+              "plotFacts": "established timeline events, locations, secrets revealed",
+              "cliffhangers": "unresolved mysteries or next-episode hooks"
+            }
+
+            Script:
+            ${script.take(5000)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        return SeriesMemoryDraft(
+            characters = obj.optString("characters", "").trim(),
+            plotFacts = obj.optString("plotFacts", "").trim(),
+            cliffhangers = obj.optString("cliffhangers", "").trim(),
+        ) to usedModel
+    }
+
+    /** Write the next episode dialogue script strictly preserving the series continuity sheet. */
+    suspend fun continueEpisodeFromMemory(
+        memory: com.example.engine.SeriesMemoryEntry,
+        nextBeatHint: String,
+        preferBengali: Boolean = true,
+    ): Pair<String, String> {
+        val lang = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            Write Episode ${memory.episodeCount + 1} of the audio drama "${memory.seriesTitle}" in $lang.
+            STRICTLY respect all canon facts below (do not contradict names, relationships, or past events).
+
+            Tone/Style: ${memory.toneStyle}
+            Characters & Relationships:
+            ${memory.characters.ifBlank { "Keep existing cast consistent." }}
+
+            Established Plot Facts:
+            ${memory.plotFacts.ifBlank { "Continue naturally from previous episode." }}
+
+            Unresolved Cliffhangers to Pay Off:
+            ${memory.cliffhangers.ifBlank { "Introduce a fresh twist." }}
+
+            Creator direction for this episode:
+            ${nextBeatHint.ifBlank { "Open with a gripping recap hook, advance the mystery, and end with a cliffhanger." }}
+
+            Format EVERY line strictly as:
+            [Speaker]: Spoken line
+            Write 10 to 14 vivid lines ready for TTS audio drama synthesis. Output ONLY the script lines.
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val scriptOut = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (scriptOut.isBlank()) throw IllegalStateException("Episode continuation returned empty script.")
+        return scriptOut to usedModel
+    }
+
+    /** Turn a viewer comment into a punchy 15–30 second Reels/Shorts reply script. */
+    suspend fun generateCommentReplyScript(
+        viewerComment: String,
+        tone: String = "Friendly",
+        preferBengali: Boolean = true,
+    ): Pair<String, String> {
+        require(viewerComment.isNotBlank()) { "Paste a viewer comment first." }
+        val lang = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            Turn the viewer comment below into a snappy 15 to 30 second Shorts/Reels voiceover reply script in $lang.
+            Tone: $tone.
+            Start by quoting or acknowledging the comment in the first 3 seconds, give a satisfying/memorable answer or mini-story twist, and close with a short follow/comment CTA.
+            Output ONLY the spoken script ready for Text-to-Speech (no markdown or stage notes).
+
+            Viewer comment:
+            "${viewerComment.take(1000)}"
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val out = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        if (out.isBlank()) throw IllegalStateException("Reply script generation returned empty text.")
+        return out to usedModel
+    }
+
+    /** Score 2–5 YouTube/Reels titles or opening hooks for CTR & retention potential. */
+    suspend fun scoreTitlesAndHooks(
+        candidates: List<String>,
+        preferBengali: Boolean = true,
+    ): Pair<List<TitleHookScoreItem>, String> {
+        val cleanedList = candidates.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
+        if (cleanedList.isEmpty()) throw IllegalArgumentException("Enter at least one title or hook.")
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val numbered = cleanedList.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString("\n")
+        val prompt = """
+            You are a YouTube & Reels growth strategist. Evaluate each title or opening hook below for click-through rate (CTR), curiosity gap, clarity, and retention.
+            Write feedback and improved alternatives in $lang.
+            Respond ONLY with a valid JSON array (no markdown fences):
+            [
+              {
+                "original": "...",
+                "score": 84,
+                "verdict": "short 1-sentence reason why it works or misses",
+                "upgraded": "stronger rewritten version ready to use"
+              }
+            ]
+
+            Candidates:
+            $numbered
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val arr = org.json.JSONArray(extractJsonArray(raw))
+        val results = buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val orig = obj.optString("original").trim().ifBlank { cleanedList.getOrNull(i).orEmpty() }
+                if (orig.isNotBlank()) {
+                    add(
+                        TitleHookScoreItem(
+                            original = orig,
+                            score = obj.optInt("score", 70).coerceIn(1, 100),
+                            verdict = obj.optString("verdict").trim(),
+                            upgraded = obj.optString("upgraded").trim().ifBlank { orig },
+                        ),
+                    )
+                }
+            }
+        }.sortedByDescending { it.score }
+        if (results.isEmpty()) throw IllegalStateException("Scorer returned empty results.")
+        return results to usedModel
+    }
+
+    /** Generate 3 engaging YouTube Community / Facebook / Telegram polls or quizzes from a script. */
+    suspend fun generateCommunityPolls(
+        scriptText: String,
+        preferBengali: Boolean = true,
+    ): Pair<List<CommunityPollItem>, String> {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            From the story/audio script below, write 3 engaging poll or quiz posts for YouTube Community, Facebook, or Telegram in $lang.
+            Each post must have a short curiosity-driven question, 3 to 4 crisp poll options, and a 1-line comment prompt/tip.
+            Respond ONLY with a valid JSON array (no markdown fences):
+            [
+              {
+                "question": "...",
+                "options": ["Option A", "Option B", "Option C"],
+                "engagementTip": "..."
+              }
+            ]
+
+            Script:
+            ${scriptText.take(3600)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val arr = org.json.JSONArray(extractJsonArray(raw))
+        val polls = buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val q = obj.optString("question").trim()
+                val optsArr = obj.optJSONArray("options")
+                val opts = buildList {
+                    if (optsArr != null) {
+                        for (j in 0 until optsArr.length()) {
+                            val o = optsArr.optString(j).trim()
+                            if (o.isNotBlank()) add(o)
+                        }
+                    }
+                }
+                if (q.isNotBlank() && opts.size >= 2) {
+                    add(
+                        CommunityPollItem(
+                            question = q,
+                            options = opts,
+                            engagementTip = obj.optString("engagementTip").trim(),
+                        ),
+                    )
+                }
+            }
+        }
+        if (polls.isEmpty()) throw IllegalStateException("Poll generator returned empty output.")
+        return polls to usedModel
+    }
+
+    /** Analyze a script for listener drop-off / skip risk and suggest pattern interrupts. */
+    suspend fun analyzeRetentionRisks(
+        scriptText: String,
+        preferBengali: Boolean = true,
+    ): RetentionRiskReport {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            You are a senior audio/video retention editor. Inspect the script below and pinpoint 2 to 5 spots where listeners might get bored, confused, or skip away (e.g. slow intro, info-dump, weak transition, repetitive line).
+            Write explanations and concrete fix suggestions in $lang.
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "retentionScore": 78,
+              "summary": "1-sentence overall retention verdict",
+              "risks": [
+                {
+                  "spot": "Opening / Line snippet",
+                  "severity": "High",
+                  "reason": "why listeners may drop off",
+                  "fix": "specific pattern-interrupt or rewrite tip"
+                }
+              ]
+            }
+
+            Script:
+            ${scriptText.take(4000)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val risksArr = obj.optJSONArray("risks")
+        val risks = buildList {
+            if (risksArr != null) {
+                for (i in 0 until risksArr.length()) {
+                    val r = risksArr.optJSONObject(i) ?: continue
+                    val spot = r.optString("spot").trim()
+                    val reason = r.optString("reason").trim()
+                    if (spot.isNotBlank() || reason.isNotBlank()) {
+                        add(
+                            RetentionRiskSpot(
+                                spot = spot.ifBlank { "Segment ${i + 1}" },
+                                severity = r.optString("severity", "Medium").trim(),
+                                reason = reason,
+                                fix = r.optString("fix").trim(),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return RetentionRiskReport(
+            retentionScore = obj.optInt("retentionScore", 74).coerceIn(1, 100),
+            summary = obj.optString("summary").trim(),
+            risks = risks,
+            modelId = usedModel,
+        )
+    }
+
+    /** Plan a beat-by-beat SFX, ambience, silence, and music cue sheet from a script. */
+    suspend fun planSfxMusicCues(
+        scriptText: String,
+        preferBengali: Boolean = true,
+    ): SfxCuePlanReport {
+        val lang = if (preferBengali) "Bengali (বাংলা)" else "English"
+        val prompt = """
+            You are a veteran audio drama sound designer. Read the script below and produce a concise beat-by-beat SFX & music cue sheet in $lang.
+            Include 4 to 7 cues covering ambience bed shifts, SFX stings, dramatic pauses/silence, or music ducking moments.
+            Keep "suggestedTag" in ASCII script tag form like "[pause=650ms]", "[sfx=door_knock]", "[sfx=rain]", "[sfx=thunder]", "[sfx=chime]", or "[pause=900ms]".
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "overallMood": "e.g. Suspenseful Night Rain",
+              "musicBedSuggestion": "short recommendation for background bed & level",
+              "cues": [
+                {
+                  "lineHint": "short quote or moment in the script",
+                  "cueType": "SFX",
+                  "cueName": "name of sound/music cue",
+                  "note": "level/ducking/timing tip",
+                  "suggestedTag": "[pause=650ms]"
+                }
+              ]
+            }
+
+            Script:
+            ${scriptText.take(4000)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val cuesArr = obj.optJSONArray("cues")
+        val cues = buildList {
+            if (cuesArr != null) {
+                for (i in 0 until cuesArr.length()) {
+                    val c = cuesArr.optJSONObject(i) ?: continue
+                    val name = c.optString("cueName").trim()
+                    if (name.isNotBlank()) {
+                        add(
+                            SfxCueItem(
+                                lineHint = c.optString("lineHint").trim().ifBlank { "Beat ${i + 1}" },
+                                cueType = c.optString("cueType", "SFX").trim().uppercase(),
+                                cueName = name,
+                                note = c.optString("note").trim(),
+                                suggestedTag = c.optString("suggestedTag", "[pause=600ms]").trim().ifBlank { "[pause=600ms]" },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return SfxCuePlanReport(
+            overallMood = obj.optString("overallMood", "Atmospheric Drama").trim(),
+            musicBedSuggestion = obj.optString("musicBedSuggestion", "").trim(),
+            cues = cues,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate a natural host-read sponsor or affiliate ad-read script (15s / 30s / 60s). */
+    suspend fun generateSponsorAdRead(
+        brandName: String,
+        productPitch: String,
+        durationSec: Int = 30,
+        tone: String = "Natural Host",
+        preferBengali: Boolean = true,
+    ): SponsorAdReadResult {
+        val cleanBrand = brandName.trim().ifBlank { "Partner Brand" }
+        val cleanPitch = productPitch.trim().ifBlank { "a useful service for listeners" }
+        val targetWords = when {
+            durationSec <= 15 -> "32-42"
+            durationSec <= 30 -> "65-80"
+            else -> "125-150"
+        }
+        val lang = if (preferBengali) "natural conversational Bengali (বাংলা)" else "clear conversational English"
+        val prompt = """
+            Write a smooth, non-pushy ${durationSec}-second host-read sponsor/affiliate ad script in $lang.
+            Tone: $tone.
+            Brand: $cleanBrand
+            Key offer/benefit/CTA: $cleanPitch
+            Target length: around $targetWords words, spoken cleanly for TTS voiceover.
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "hookLine": "short 1-sentence smooth transition hook",
+              "fullScript": "complete ready-to-read sponsor script without markdown",
+              "ctaLine": "short closing call-to-action line"
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val full = obj.optString("fullScript").trim()
+        if (full.isBlank()) throw IllegalStateException("Sponsor script returned empty text.")
+        return SponsorAdReadResult(
+            hookLine = obj.optString("hookLine").trim(),
+            fullScript = full,
+            ctaLine = obj.optString("ctaLine").trim(),
+            durationSec = durationSec,
+            modelId = usedModel,
+        )
+    }
+
+    /** Generate YouTube pinned comment, Facebook caption, and Telegram/WhatsApp broadcast copy. */
+    suspend fun generatePromoPostPack(
+        scriptText: String,
+        preferBengali: Boolean = true,
+    ): PromoPostPack {
+        val lang = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            From the audio/story script below, write 3 ready-to-paste social promotion texts in $lang:
+            1. pinnedComment: A short YouTube pinned comment with a curiosity question and gentle timestamp/cliffhanger tease.
+            2. facebookCaption: A scroll-stopping Facebook post caption with a hook line and comment CTA.
+            3. broadcastMessage: A concise Telegram/WhatsApp channel alert with emoji and a clear listen CTA.
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "pinnedComment": "...",
+              "facebookCaption": "...",
+              "broadcastMessage": "..."
+            }
+
+            Script:
+            ${scriptText.take(3600)}
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+        val pinned = obj.optString("pinnedComment").trim()
+        val fb = obj.optString("facebookCaption").trim()
+        val bc = obj.optString("broadcastMessage").trim()
+        if (pinned.isBlank() && fb.isBlank() && bc.isBlank()) {
+            throw IllegalStateException("Promo post pack returned empty text.")
+        }
+        return PromoPostPack(
+            pinnedComment = pinned,
+            facebookCaption = fb,
+            broadcastMessage = bc,
+            modelId = usedModel,
+        )
+    }
+
+    private fun extractJsonObject(raw: String): String {
+        val trimmed = raw.trim()
+        val start = trimmed.indexOf('{')
+        val end = trimmed.lastIndexOf('}')
+        if (start >= 0 && end > start) {
+            return trimmed.substring(start, end + 1)
+        }
+        return trimmed
+    }
+
+    private fun extractJsonArray(raw: String): String {
+        val trimmed = raw.trim()
+        val start = trimmed.indexOf('[')
+        val end = trimmed.lastIndexOf(']')
+        if (start >= 0 && end > start) {
+            return trimmed.substring(start, end + 1)
+        }
+        return trimmed
+    }
+
+    /** Generate listener quiz questions, episode trivia, FAQs, and end-of-episode CTAs. */
+    suspend fun generateAudienceEngagementPack(
+        script: String,
+        titleHint: String = "",
+        preferBengali: Boolean = true,
+    ): AudienceEngagementPack {
+        val lang = if (preferBengali) "natural engaging Bengali (বাংলা)" else "clear engaging English"
+        val prompt = """
+            You are an audio showrunner and community producer.
+            Based on the script below, generate an Audience Engagement Pack in $lang:
+            - 3 fun multiple-choice quiz questions (4 short options each, plus the correct answer text)
+            - 2 bite-sized behind-the-scenes/episode trivia points
+            - 3 listener FAQs with concise 1-sentence answers
+            - 2 ready-to-speak end-of-episode CTA scripts for listeners
+
+            Title / Hint: ${titleHint.ifBlank { "Audio Episode" }}
+            Script:
+            ${script.take(4000)}
+
+            Respond ONLY with valid JSON (no markdown fences):
+            {
+              "quizzes": [
+                {"question": "...", "options": ["...", "...", "...", "..."], "answer": "..."}
+              ],
+              "trivia": ["...", "..."],
+              "faqs": [
+                {"question": "...", "answer": "..."}
+              ],
+              "ctas": ["...", "..."]
+            }
+        """.trimIndent()
+
+        val payload = content { text(prompt) }
+        var usedModel = "gemini-4-hydrogen"
+        val raw = runWithFallback(primaryTranscribeModel, fallbackTranscribeModel) { model ->
+            usedModel = if (model === primaryTranscribeModel) "gemini-4-hydrogen" else "gemini-3.5-flash-lite"
+            val sb = StringBuilder()
+            model.generateContentStream(payload).collect { chunk ->
+                sb.append(chunk.text.orEmpty())
+            }
+            sb.toString().trim()
+        }
+        val obj = JSONObject(extractJsonObject(raw))
+
+        val quizzes = buildList {
+            val arr = obj.optJSONArray("quizzes")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val q = item.optString("question").trim()
+                    val ans = item.optString("answer").trim()
+                    val optArr = item.optJSONArray("options")
+                    val opts = buildList {
+                        if (optArr != null) {
+                            for (j in 0 until optArr.length()) {
+                                val o = optArr.optString(j).trim()
+                                if (o.isNotBlank()) add(o)
+                            }
+                        }
+                    }
+                    if (q.isNotBlank() && opts.isNotEmpty()) {
+                        add(AudienceQuizItem(question = q, options = opts, answer = ans.ifBlank { opts.first() }))
+                    }
+                }
+            }
+        }
+
+        val trivia = buildList {
+            val arr = obj.optJSONArray("trivia")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i).trim()
+                    if (s.isNotBlank()) add(s)
+                }
+            }
+        }
+
+        val faqs = buildList {
+            val arr = obj.optJSONArray("faqs")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val q = item.optString("question").trim()
+                    val a = item.optString("answer").trim()
+                    if (q.isNotBlank() && a.isNotBlank()) add(AudienceFaqItem(question = q, answer = a))
+                }
+            }
+        }
+
+        val ctas = buildList {
+            val arr = obj.optJSONArray("ctas")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i).trim()
+                    if (s.isNotBlank()) add(s)
+                }
+            }
+        }
+
+        if (quizzes.isEmpty() && trivia.isEmpty() && faqs.isEmpty() && ctas.isEmpty()) {
+            throw IllegalStateException("Engagement pack returned empty results.")
+        }
+        return AudienceEngagementPack(
+            quizzes = quizzes,
+            trivia = trivia,
+            faqs = faqs,
+            ctas = ctas,
+            modelId = usedModel,
+        )
+    }
 }
+
+data class ScriptDoctorResult(
+    val hookScore: Int,
+    val diagnosis: List<String>,
+    val rewrittenScript: String,
+    val modelId: String,
+)
+
+data class StoryIdeaItem(
+    val title: String,
+    val hook: String,
+    val premise: String,
+)
+
+data class SeriesMemoryDraft(
+    val characters: String,
+    val plotFacts: String,
+    val cliffhangers: String,
+)
+
+data class TitleHookScoreItem(
+    val original: String,
+    val score: Int,
+    val verdict: String,
+    val upgraded: String,
+)
+
+data class CommunityPollItem(
+    val question: String,
+    val options: List<String>,
+    val engagementTip: String,
+)
+
+data class RetentionRiskSpot(
+    val spot: String,
+    val severity: String,
+    val reason: String,
+    val fix: String,
+)
+
+data class RetentionRiskReport(
+    val retentionScore: Int,
+    val summary: String,
+    val risks: List<RetentionRiskSpot>,
+    val modelId: String,
+)
+
+data class SfxCueItem(
+    val lineHint: String,
+    val cueType: String,
+    val cueName: String,
+    val note: String,
+    val suggestedTag: String,
+)
+
+data class SfxCuePlanReport(
+    val overallMood: String,
+    val musicBedSuggestion: String,
+    val cues: List<SfxCueItem>,
+    val modelId: String,
+)
+
+data class SponsorAdReadResult(
+    val hookLine: String,
+    val fullScript: String,
+    val ctaLine: String,
+    val durationSec: Int,
+    val modelId: String,
+)
+
+data class PromoPostPack(
+    val pinnedComment: String,
+    val facebookCaption: String,
+    val broadcastMessage: String,
+    val modelId: String,
+)
+
+data class AudienceQuizItem(
+    val question: String,
+    val options: List<String>,
+    val answer: String,
+)
+
+data class AudienceFaqItem(
+    val question: String,
+    val answer: String,
+)
+
+data class AudienceEngagementPack(
+    val quizzes: List<AudienceQuizItem>,
+    val trivia: List<String>,
+    val faqs: List<AudienceFaqItem>,
+    val ctas: List<String>,
+    val modelId: String,
+)
+
+
+

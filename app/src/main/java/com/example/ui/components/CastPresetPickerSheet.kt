@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.AccentTag
+import com.example.engine.CustomCharacter
 import com.example.engine.DeviceVoiceInfo
 import com.example.engine.DialogueCastPreset
 import com.example.engine.NeuralVoiceProfile
@@ -91,21 +92,24 @@ fun CastPresetPickerSheet(
     onAuditionNeural: (NeuralVoiceProfile) -> Unit,
     onAuditionPreset: (DialogueCastPreset) -> Unit,
     onDismiss: () -> Unit,
+    customCharacters: List<CustomCharacter> = emptyList(),
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tabIndex by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
     var accentFilter by remember { mutableStateOf(AccentTag.ALL) }
 
-    val neuralProfiles = remember(search, accentFilter) {
+    val neuralProfiles = remember(search, accentFilter, customCharacters) {
         val q = search.trim().lowercase()
-        VoiceDirectoryCatalog.profiles.filter { p ->
+        val combined = customCharacters.map { it.toNeuralVoiceProfile() } + VoiceDirectoryCatalog.profiles
+        combined.filter { p ->
             (accentFilter == AccentTag.ALL || p.accent == accentFilter) &&
                 (q.isEmpty() ||
                     p.name.lowercase().contains(q) ||
                     p.roleTitle.lowercase().contains(q) ||
                     p.accent.label.lowercase().contains(q) ||
-                    p.localeTag.lowercase().contains(q))
+                    p.localeTag.lowercase().contains(q) ||
+                    p.bestFor.any { it.lowercase().contains(q) })
         }
     }
 

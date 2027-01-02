@@ -22,17 +22,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SentimentNeutral
 import androidx.compose.material.icons.rounded.SentimentSatisfied
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ProjectLineEntity
+import com.example.engine.DramaSfxSting
 import com.example.engine.EmotionModulation
 import com.example.engine.LineEmotion
 import com.example.engine.LineEmotionConfig
@@ -80,6 +86,11 @@ fun lineEmotionColor(emotion: LineEmotion): Color = when (emotion) {
     LineEmotion.ANGER -> CoralError
     LineEmotion.SADNESS -> CyanAccent
     LineEmotion.WHISPER -> VioletAccent
+    LineEmotion.FEAR -> VioletAccent
+    LineEmotion.HEARTBREAK -> CoralError
+    LineEmotion.SUSPENSE -> CyanAccent
+    LineEmotion.HEROIC -> MintAccent
+    LineEmotion.SHOUT -> AmberWarning
 }
 
 fun lineEmotionIcon(emotion: LineEmotion): ImageVector = when (emotion) {
@@ -88,6 +99,11 @@ fun lineEmotionIcon(emotion: LineEmotion): ImageVector = when (emotion) {
     LineEmotion.ANGER -> Icons.Rounded.LocalFireDepartment
     LineEmotion.SADNESS -> Icons.Rounded.WaterDrop
     LineEmotion.WHISPER -> Icons.Rounded.Air
+    LineEmotion.FEAR -> Icons.Rounded.Bolt
+    LineEmotion.HEARTBREAK -> Icons.Rounded.HeartBroken
+    LineEmotion.SUSPENSE -> Icons.Rounded.Visibility
+    LineEmotion.HEROIC -> Icons.Rounded.Shield
+    LineEmotion.SHOUT -> Icons.Rounded.Campaign
 }
 
 /**
@@ -103,10 +119,13 @@ fun TimelineMixerBlock(
     voiceLabel: String,
     emotionConfig: LineEmotionConfig,
     masteringStage: LineMasteringStage = LineMasteringStage(),
+    sfxSting: DramaSfxSting = DramaSfxSting.NONE,
     isPreviewing: Boolean,
     onUpdateLine: (ProjectLineEntity) -> Unit,
     onUpdateEmotion: (LineEmotionConfig) -> Unit,
     onUpdateMasteringStage: (LineMasteringStage) -> Unit = {},
+    onUpdateSfxSting: (DramaSfxSting) -> Unit = {},
+    onPreviewSfxSting: (DramaSfxSting) -> Unit = {},
     onPreviewLine: () -> Unit,
     onTogglePlayTake: (String) -> Unit,
     onPickVoice: () -> Unit,
@@ -434,6 +453,38 @@ fun TimelineMixerBlock(
                 stage = masteringStage,
                 onUpdateStage = onUpdateMasteringStage,
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Per-line Drama SFX Sting Cue (triggers right before this line)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "LINE SFX CUE${if (sfxSting != DramaSfxSting.NONE) " · ${sfxSting.label.uppercase()}" else ""}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = if (sfxSting != DramaSfxSting.NONE) CoralError else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(DramaSfxSting.entries) { sting ->
+                        val selected = sfxSting == sting
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                onUpdateSfxSting(sting)
+                                if (sting != DramaSfxSting.NONE) onPreviewSfxSting(sting)
+                            },
+                            label = { Text(sting.label, style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CoralError.copy(alpha = 0.20f),
+                                selectedLabelColor = CoralError,
+                            ),
+                            modifier = Modifier.testTag("timeline_sfx_${line.id}_${sting.id}"),
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(6.dp))
 

@@ -231,6 +231,374 @@ object UserManualCatalog {
             proTip = "If cloud sync shows an error badge, verify internet connectivity and tap Sync in Projects to push any offline drafts once reconnected.",
             accent = ManualAccent.AMBER,
         ),
+        ManualSection(
+            id = "ai_drama_video_studio",
+            number = 12,
+            category = "AI Drama",
+            title = "AI Drama Voices, 10 Emotions, SFX & Video",
+            summary = "Produce cinematic Bengali (BD) and English audio dramas with emotion DSP, ambient beds, per-line SFX, and branded MP4 export.",
+            steps = listOf(
+                "Tap the theater icon in the top bar anytime to open the AI Drama Quick Drawer for one-tap access to BD AI Drama, EN Thriller Drama, Dramatic Voices, Music Lab, Voice Cloning, and Projects.",
+                "Choose from 12 dramatic emotion voice personas in Voices—6 Bangladeshi Bengali (bn-BD, Male & Female) and 6 English (Male & Female)—and search by Bangla, BD, Dhaka, or Drama.",
+                "Apply any of 10 expressive emotions (Neutral, Joy, Anger, Sadness, Whisper, Fear, Heartbreak, Suspense, Heroic, Shout) with intensity sliders in both Single Studio and Project Timeline lines.",
+                "Inside Projects > Background Music & Ducking, attach procedural ambient beds (Night Rain, Dark Drone, Storm Wind, Tense Pulse, Warm Room) with automatic speech ducking plus an opening SFX sting.",
+                "Attach per-line SFX stings (Boom Hit, Thunder, Riser, Door Creak, Eerie Chime, Footsteps, Distant Siren, Heartbeat) directly on any timeline block—all drama mixer and video export settings save automatically per project.",
+                "Under Publish & Video Export, choose 9:16 Reels or 16:9 YouTube, Live FFT or Wave Bars, Bottom or Center captions, optional cover photo, and a custom channel watermark, then tap Preview to watch the MP4 inside the app before sharing.",
+            ),
+            proTip = "Use AI Director on a BD AI Drama or EN Thriller project to automatically assign all 10 dramatic emotions, pauses, EQ, and reverb across every line in one tap.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "ai_lab_pro_tools",
+            number = 13,
+            category = "AI Lab",
+            title = "AI Lab Hub, Live Translate, Docs & Scenes MP4",
+            summary = "Explore grouped AI Lab tools for guided voice cloning, real-time speech translation, PDF/Office analysis, and audio-synced animated MP4 videos.",
+            steps = listOf(
+                "Open AI Lab to browse the categorized Quick-Launch Hub: Voice & Translation (Transcribe, Live / Translate), Content & Video (Docs, Scenes MP4, Music), and Voice Engineering (Voice Lab, Cloning).",
+                "Guided Voice Cloning Wizard: Inside AI Lab > Cloning, tap Guided Recording Wizard to record 5 phonetically balanced English or Bengali (BD) phrases with live waveform, SNR/quality checks, instant retake, tuning presets, live training curve, and audition preview.",
+                "Live Speech-to-Speech Translation: Switch Live / Translate to Live Translate mode, pick your Source and Target language pair (supports English, Bengali BD, Hindi, Spanish, French, Arabic, Japanese, German, Korean) with one-tap Swap, and tap the speaker icon on any translated bubble to replay it in your Studio or cloned voice.",
+                "Analyze Docs & Files: Upload PDF (.pdf), Word (.docx), Excel (.xlsx), PowerPoint (.pptx), CSV, or text files (up to 18 MB) for executive summaries, key takeaways, extracted figures, grounded Q&A, saved history, and one-tap Convert to Podcast in Dialogue Lab.",
+                "AI Scene Art & Animated MP4 Video: Generate or restyle 9:16 or 16:9 artwork via gemini-nano-banana-2.1 (or pick a photo), choose a Ken Burns motion style and burned-in caption, attach an audio soundtrack (Studio Voice, Project Mix, AI Music, or imported audio), then render and preview your synced H.264/AAC MP4.",
+            ),
+            proTip = "Use Docs > Convert to Podcast to turn a PDF report straight into a ready-to-render multi-speaker show in Dialogue Lab, then pair its rendered mix inside Scenes MP4.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "reels_and_phrasebook",
+            number = 14,
+            category = "Workflow",
+            title = "Synced MP4 Captions, Inline Tags & Phrasebook",
+            summary = "Turn Studio and Dialogue renders into captioned waveform videos, direct pacing with inline script tags, and save reusable Live translations.",
+            steps = listOf(
+                "Inline Pause & Expression Chips: In Single Studio, tap Pause 0.5s, Pause 1s, Whisper, Excited, or Dramatic below the script box to insert real silence pauses and per-segment emotion shifts automatically stripped from subtitles.",
+                "One-Tap Send to Scenes MP4: After synthesizing audio in Single Studio or Dialogue Lab, tap Send to Scenes MP4 on the output card to open AI Lab > Scenes MP4 with your audio track, waveform peaks, and synced subtitle cues preloaded.",
+                "Synced Captions & Waveform Overlay: Inside Scenes MP4, pick Studio Voice, Dialogue Mix, Project Mix, AI Music, or an imported file, then toggle Synced Subtitles and Waveform Overlay to burn time-coded captions and animated bars into your H.264/AAC MP4.",
+                "Saved Live Translation Phrasebook: While using Live Translate, spoken user-to-translation pairs auto-save to your Phrasebook (up to 30 entries). You can also tap the bookmark icon on any Gemini reply to save it, filter Favorites, copy text, or tap Speak to replay it instantly in your Studio voice.",
+            ),
+            proTip = "Combine [pause 0.5s] and [whisper] tags in a dramatic intro, render in Single Studio, and tap Send to Scenes MP4 for a ready-to-post Reel with live animated captions.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "pro_recorder_videos_dict_backups",
+            number = 15,
+            category = "Pro Tools",
+            title = "FFT Recorder, Videos Gallery, Global Dict & Backups",
+            summary = "Monitor live 512-point FFT spectrum telemetry everywhere you record, browse rendered MP4 reels in History, standardize pronunciation globally, and back up custom voice models as JSON.",
+            steps = listOf(
+                "Unified FFT Studio Recorder: Both Voice Lab and AI Transcribe now feature the same real-time 512-point FFT spectrum analyzer, Dual/FFT/Scope views, peak-hold caps, dBFS VU/clip meters, live SNR/pitch telemetry, rolling timeline ribbon, and instant Discard controls.",
+                "Exported Videos Gallery: Open History and tap the Videos filter chip to browse all rendered Scene MP4 reels and project audiograms stored on device with aspect ratio, duration, and file size—then preview inside the app, share as MP4, or delete.",
+                "Global Pronunciation Dictionary: Tap Dict (N) in Single Studio or Dialogue Lab to manage shared spelling-to-spoken overrides across All, EN, or bn-BD voices. Load EN & Bengali starter presets in one tap; project-level rules automatically override matching global rules.",
+                "Voice Clone JSON Backup & Restore: Inside AI Lab > Cloning > Saved Custom Speaker Models, tap Export on any model card or Export All to share a portable JSON backup. Tap Import JSON to restore or merge models across devices.",
+            ),
+            proTip = "Load the EN & Bengali starter presets in the Global Dict before rendering bilingual dramas so acronyms like AI, TTS, and BD pronounce consistently across every Studio clip, dialogue turn, and project mix.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "storyboard_history_projects_dict",
+            number = 16,
+            category = "Pro Tools",
+            title = "Multi-Scene Storyboards, History Reels & Dict Overrides",
+            summary = "Build crossfading 2–6 slide storyboards in Scenes MP4, turn any saved History clip into a captioned video, and track global pronunciation overrides inside Projects.",
+            steps = listOf(
+                "Multi-Scene Storyboard Slideshow: Inside AI Lab > Scenes MP4, pick 2 to 6 photos at once (zero storage permission needed) or tap Add Frame to Storyboard on any AI-generated scene. Reorder slides left/right, set optional EN / বাংলা per-slide captions, and render smooth crossfaded Ken Burns H.264/AAC MP4 reels.",
+                "History Audio to Scenes MP4: Open History and tap the movie-creation icon on any saved audio render to preload its audio, waveform peaks, and parsed SRT subtitle cues straight into AI Lab > Scenes MP4.",
+                "Projects Global Dict & Override Badges: Inside any Project's Pronunciation accordion, see combined Project & Global rule counts, tap Edit Global Dict to manage shared rules without leaving your timeline, and spot amber Overrides global badges on any project rule that replaces a global entry.",
+            ),
+            proTip = "Generate 3 matching AI art frames in Scenes MP4, add each to the storyboard, then jump to History to pull any past narrated take in with synced SRT captions.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "scenes_styles_music_backup_v2",
+            number = 17,
+            category = "Pro Tools",
+            title = "Subtitle Styles, Music Lab Handoff & Full Backup v2",
+            summary = "Customize Scenes MP4 caption styles, positions, and font sizes, bridge AI Music Lab tracks straight into video reels, and back up your entire studio in one JSON file.",
+            steps = listOf(
+                "Scenes MP4 Subtitle Styles: Inside AI Lab > Scenes MP4, pick a Subtitle Style (Classic Pill, Cinema Outline, Neon Cyan, Neon Violet, or Minimal), select a Position (Bottom, Center, or Top), and choose a Size (Compact, Normal, or Large) before rendering.",
+                "Music Lab Mood Chips & Scenes MP4 Handoff: Tap any quick mood/genre chip to jumpstart a Lyria prompt, tap Use in Scenes MP4 below a generated track to load it directly as a synced MP4 soundtrack, or tap the reload icon on any saved Firestore track to bring its prompt and model back into the editor.",
+                "Full Studio Backup & Restore (v2): Export in Projects now bundles Projects, Custom Presets, Global Pronunciation Dictionary rules, Live Voice Phrasebook entries, and Custom Voice Clone Models in one portable JSON file. Importing merges all five collections cleanly and remains backward-compatible with v1 backups.",
+            ),
+            proTip = "Export a single Studio Backup JSON periodically so your custom voice clones, bilingual pronunciation overrides, and favorite translated phrases stay portable across devices.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "ducked_bed_docs_srt_phrasebook",
+            number = 18,
+            category = "Pro Tools",
+            title = "Ducked Music Beds, Docs Reports, SRT & Phrasebook Tools",
+            summary = "Mix auto-ducked background music under voice in Scenes MP4, export Docs reports as Markdown, save timestamped SRT from Transcribe, and export/search your Live Phrasebook.",
+            steps = listOf(
+                "Scenes MP4 Ducked Music Bed: When Studio, Dialogue, Project, or History audio is selected in AI Lab > Scenes MP4, attach an AI Music track or imported audio file under Background Music Bed. Fine-tune Bed Level and Duck Depth so music dips automatically whenever speech plays.",
+                "Docs Analyzer Markdown & Scenes Handoff: Tap the download icon on any document analysis card to share a clean Markdown (.md) report containing the summary, key takeaways, and extracted facts, or tap To Scenes MP4 to prefill a visual prompt and caption.",
+                "Transcribe SRT Export & Cloud Search: Tap the Subtitles icon on any active or saved transcript to export standard .SRT subtitles parsed from timestamps. Use the search bar above Cloud Transcripts to filter saved recordings by title or content.",
+                "Live Phrasebook Search, CSV & Send to Studio: Search saved translations by text or language pair, tap the download icon to export flashcards as CSV, or tap To Studio on any phrase card to master and render it with Studio voices.",
+            ),
+            proTip = "Pair a -10 dB Lo-Fi Chill AI Music bed with -14 dB duck depth inside Scenes MP4 for crisp, broadcast-ready narrated reels.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "scripts_presets_history_embeddings",
+            number = 19,
+            category = "Pro Tools",
+            title = "Script I/O, Preset Editing, History Sort & Voice JSON",
+            summary = "Import/export Dialogue scripts as TXT, rename/update/duplicate custom Studio presets, sort and manage History storage, and export Voice Lab acoustic fingerprints.",
+            steps = listOf(
+                "Dialogue Lab Script Import, Export & Copy: Open the Raw Script view to import a .txt dialogue script directly from device storage, export your current script as .txt, or copy it to the clipboard in one tap.",
+                "Studio Custom Preset Management: Select any custom preset chip in Single Studio and tap Edit to rename it, update its description, optionally overwrite it with your current voice and slider tuning, duplicate it, or delete it.",
+                "History Sorting & Video Storage Cleanup: Sort audio renders by Newest, Oldest, Longest, or Title A–Z. In Videos mode, view total MP4 storage footprint on device, sort by Newest, Oldest, Largest, or Name, and tap Clear Videos to free space.",
+                "Voice Lab Fingerprint Export: After analyzing a voice sample, tap Copy Report to copy its acoustic metrics summary or Export JSON to back up and share the portable fingerprint file.",
+            ),
+            proTip = "Duplicate a favorite custom preset before tweaking pitch and rate for a new character so you always keep the original tuning intact.",
+            accent = ManualAccent.AMBER,
+        ),
+        ManualSection(
+            id = "dict_embeddings_pacing_casting",
+            number = 20,
+            category = "Workflow",
+            title = "Dict Pro, Embeddings Library, Pacing & Casting",
+            summary = "Search, edit, and share the Global Dictionary, manage saved voice embeddings in bulk, hit reel/podcast pacing targets, and cast directly from Voices.",
+            steps = listOf(
+                "Global Pronunciation Dict Pro: Open Dict from Studio, Dialogue Lab, or Projects to search rules, filter by All/Universal/EN/bn-BD, tap Edit to revise any rule in place, or Import/Export standalone JSON dictionary files.",
+                "Saved Voice Embeddings Library: Inside AI Lab > Voice Lab, tap Import JSON to load shared voice fingerprints, Export All to back up your entire library in one JSON file, or tap Edit on any saved embedding to rename it (synced with Firestore when signed in).",
+                "Script Copy, TXT Export & Pacing Targets: In Single Studio's Script Composer, copy the active script or export it as a plain .txt file. Toggle 30s Reel, 60s Short, 3m Pod, or 10m Ep chips to track estimated speaking time against your target with a live color-coded progress bar.",
+                "Cast in Dialogue Lab from Voices: Tap Cast in Dialogue Lab on any Neural Voice Profile card (or the Dialogue icon on any Device Voice card) to add that voice straight into the Dialogue Lab cast deck and jump to your multi-speaker script.",
+            ),
+            proTip = "Use the 30s Reel or 60s Short pacing target chip while drafting scripts with inline tags so your narration lands cleanly in the green on-target zone before synthesis.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "bd_family_voices_soundscapes",
+            number = 21,
+            category = "BD Studio",
+            title = "Bangladeshi Family Cast & Environment Soundscapes",
+            summary = "Create authentic urban and rural Bangladesh stories using dedicated family character voices and offline procedural background scenes for nature, homes, roads, and schools.",
+            steps = listOf(
+                "Bangladeshi Family Voice Cast: Open Voices or Dialogue Lab Cast Picker and filter by Bengali / BD Family to find tuned bn-BD profiles for Mother (মা), Father (বাবা), Brother (ভাই), Sister (বোন), Grandfather (দাদা), Grandmother (দাদি), Boy Child (শিশুপুত্র), Girl Child (কণ্যাশিশু), Teacher (শিক্ষক), and Urban Aunt/Neighbor (খালা).",
+                "Village & City Starter Templates: In Dialogue Lab, tap the গ্রামবাংলার পরিবার (Rural Village Family) or শহরের পরিবার (Urban Dhaka Family) template chips to load ready-made multi-speaker Bengali scenes with each family member pre-cast.",
+                "Offline Background Ambience Beds: Inside Dialogue Lab (Scene Soundscape) or Projects Mixer, choose procedural looping beds categorized under Nature (Village Morning & Birds, Night Crickets, River & Boat, Monsoon Rain on Tin Roof), Home (Ceiling Fan & Clock, Courtyard/Kitchen Simmer), Street (Dhaka Road & Rickshaws, Village Bazar Crowd), and School/College (Campus Courtyard Murmur).",
+                "One-Tap Scene SFX Stings: Overlay authentic procedural stings—Koel Bird Chirp, Porcelain Tea Cup Clink, Wooden Door Knock, Rickshaw Bell, Traffic Horn, Distant Train Whistle, Brass School Bell, or Classroom Applause—at the opening of Dialogue Lab renders or per line in Projects.",
+            ),
+            proTip = "All Bangladesh ambience beds and SFX stings are synthesized locally in pure Kotlin PCM with automatic speech ducking, so they work 100% offline with zero extra downloads.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "bd_story_studio_pro_suite",
+            number = 22,
+            category = "BD Studio",
+            title = "BD Story Wizard, Custom Sounds, Characters & MP4 Scenes",
+            summary = "Produce complete Bangladeshi audio dramas with mid-dialogue scene switching, custom imported sounds, saved family characters, 1-tap AI stories, BD MP4 visuals, and the Bangla Pronunciation Pack.",
+            steps = listOf(
+                "Per-Line SFX & Scene Switching: Expand Voice & Pace on any turn in Dialogue Lab to trigger a line-specific SFX cue or switch the looping background scene mid-story (synced to raw script via sfx= and scene= tokens). Save as Project preserves every ambience bed, opening sting, gain setting, and per-line SFX cue.",
+                "Custom Sound Library: Inside Dialogue Lab > Scene Soundscape, tap + Ambience or + SFX Clip to import your own MP3/WAV/M4A files via the system document picker (zero storage permissions). Preview, reuse, or delete imported clips at any time.",
+                "1-Tap BD Story Wizard: Tap BD Story Wizard in Dialogue Lab, pick a Bangladeshi scene vibe (Village Morning, Monsoon Home, Dhaka Road & College, School Campus, or Grandma's Night Tale), and let AI write the Bengali dialogue, auto-cast matching family voices, and pre-select ambience and opening SFX.",
+                "Custom Character Builder & Bangla Pack: In Voices, tap + নতুন চরিত্র to build and save custom characters (age preset, pitch, rate, role, sample line) usable in Dialogue Lab. In Global Dict (Studio, Dialogue, or Projects), tap বাংলা Pack to load practical Bangladeshi pronunciation rules (ড., প্রফেসর, কি.মি., নং, BDT, ৳, SSC, HSC, ঢাবি, বুয়েট).",
+                "Bangladesh Scene Presets in Scenes MP4: Open AI Lab > Scenes MP4 and pick one-tap Bangladeshi scene art presets (Village River, Monsoon Tin Roof, Courtyard, Dhaka Rickshaw, School Campus, Night Village) to render synced subtitle videos.",
+            ),
+            proTip = "Combine BD Story Wizard with per-line scene switching and Save as Project to move seamlessly from an AI-written draft to a fully mastered multi-scene drama.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "auto_direct_merger_favorites_festival",
+            number = 23,
+            category = "BD Studio",
+            title = "Auto-Direct, Favorites, Episode Merger & Festival Pack",
+            summary = "Speed up Bengali and English audio drama production with 1-tap offline direction, Dialogue Undo/Redo, custom sounds in Projects, character JSON sharing, new BD personas and festival ambience, History Favorites, and Multi-Episode Merging.",
+            steps = listOf(
+                "1-Tap Auto-Direct & Undo/Redo: Tap Auto-Direct in Dialogue Lab to instantly assign emotions, smart pauses, contextual SFX cues, and scene switches across Bengali or English scripts (100% offline). Use the Undo and Redo icon buttons in the header to step safely through edits.",
+                "Custom Sounds in Projects Timeline: Inside Projects Mixer, import and select your own MP3/WAV/M4A ambience beds alongside procedural Bangladesh soundscapes with automatic speech ducking.",
+                "New Bangladeshi Characters & Festival/Night Soundscapes: Cast six new bn-BD voices—Uncle (চাচা), Maternal Uncle (মামা), Paternal Aunt (ফুপু), Best Friend (বন্ধু), Shopkeeper (দোকানদার), and Street Hawker (হকার). Filter Scene Soundscape by Festival (উৎসব) for Village Mela & Dhol Beat, plus Cricket Field, Deep Night Owl, and Evening Dhaka beds.",
+                "Custom Character JSON Import & Export: Inside Voices under আমার চরিত্রসমূহ, tap Export JSON to back up or share your saved characters and Import JSON to merge shared packs cleanly.",
+                "History Favorites & Multi-Episode Merger: Star favorite audio renders in Exports & History and filter by Favorites. Tap Merge Episodes to check 2 or more renders and stitch them sequentially (with 600ms chapter pauses and combined time-shifted SRT/VTT subtitles) into a single Full Episode WAV.",
+            ),
+            proTip = "Use Auto-Direct on a freshly drafted Bengali dialogue, adjust any single turn with Undo/Redo protection, then stitch finished scenes together in History > Merge Episodes to build a complete multi-part audiobook.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "acoustic_filters_dialect_pubkit_audiobook",
+            number = 24,
+            category = "Pro Studio",
+            title = "Acoustic Filters, Dialects, Series Templates & Publishing Kit",
+            summary = "Shape realistic phone/radio/dream acoustics per line, convert Bengali scripts into regional dialects via AI, save reusable series templates, enhance merged episodes with YouTube chapters, listen with Audiobook Player Mode, and generate complete YouTube/Reels publishing kits.",
+            steps = listOf(
+                "Acoustic Voice Filters (DSP): Select Off, Telephone, Old Radio, Dream Echo, Hall Reverb, or Open Field in Single Studio or per line inside Dialogue Lab (synced via fx= script token). Applied purely offline in Kotlin PCM DSP.",
+                "Bengali Regional Dialect Converter (AI): Tap the Translate/Dialect icon in Single Studio or Dialogue Lab to convert standard Bengali into পুরান ঢাকা (Old Dhaka), সিলেটি (Sylheti), চাটগাঁইয়া (Chittagonian), বরিশাল (Barishali), নোয়াখালী (Noakhali), or গ্রাম্য কথ্য (Rural Village).",
+                "Episode Enhancer & YouTube Chapters: In History > Merge Mode, choose a transition SFX sting between parts, toggle Auto Intro & Outro Chime, and receive copy-ready YouTube Chapter Timestamps (00:00 পর্ব ১...) automatically.",
+                "Audiobook Player Mode: The persistent MiniPlayerBar now includes -10s / +10s skip buttons, a Sleep Timer pill (5m / 15m / 30m), and automatic Resume Position saved per track so long stories continue where you left off.",
+                "My Series Templates: Save your active Dialogue Lab cast, voices, presets, ambience bed, opening SFX, and script as a reusable named series template chip for effortless episodic production.",
+                "YouTube & Reels Publishing Kit: Tap the sparkles icon on any History item or after Dialogue synthesis to generate Bengali or English titles, a 3-second hook, SEO description, hashtags, and 16:9 / 9:16 AI thumbnail artwork ready to copy or share.",
+            ),
+            proTip = "Combine Telephone or Dream Echo per-line filters with a regional dialect rewrite and save the cast as a Series Template to produce weekly Bengali audio drama episodes in minutes.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "voice_morph_vault_splitter_polisher_soundboard",
+            number = 25,
+            category = "Creator Kit",
+            title = "Voice Changer, Script Vault, Chapter Splitter & Video Branding",
+            summary = "Morph character voices offline with pure-Kotlin DSP, organize drafts in a categorized Script Vault, split long stories into episodes, auto-polish Bengali pacing, play live SFX on a Soundboard, and brand Scenes MP4 videos with Watermarks and Intro Title Cards.",
+            steps = listOf(
+                "DSP Voice Changer / Morphing: Choose Ghost/Demon (ভূত/দানব), Robot (রোবট), Kid/Cartoon (শিশু/কার্টুন), or Whisper (ফিসফিসানি) in Single Studio or per line in Dialogue Lab (synced via morph= script token).",
+                "Script Vault (গল্পের ভল্ট): Save ideas and drafts tagged by category (ভূতের গল্প, পারিবারিক, হাসির, মোটিভেশনাল, তথ্য/নিউজ, অন্যান্য), search instantly, and open any item in Single Studio or Dialogue Lab with 1 tap.",
+                "Auto Chapter Splitter: Paste a long story or import a .txt file to split cleanly by headings (পর্ব, অধ্যায়, Chapter, ---) or balanced word counts (120w / 180w / 320w). Load any episode or Save All to Script Vault.",
+                "Smart Bengali Pacing Polisher: Tap Polish in Single Studio or Dialogue Lab to fix spacing around দাড়ি/কমা, normalize ellipses (…), add natural breath commas to long clauses, and tune per-line pauses offline.",
+                "Instant SFX Soundboard: Open Soundboard inside Dialogue Lab for big tactile pads to preview any built-in or imported SFX immediately and tap + to attach a cue to the last line.",
+                "Video Watermark & Intro Title Card: Inside AI Lab > Scenes MP4, add an optional fading Intro Title Card (first 2.6 seconds) and a persistent top-right Channel Watermark pill burned right into the exported MP4.",
+            ),
+            proTip = "Split a full story into chapters, save all parts to the Script Vault, polish each episode before rendering with Voice Morph + Acoustic Filters, and brand the final MP4 with your channel watermark.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "bangla_numbers_batch_karaoke_compare_trailer_backup",
+            number = 26,
+            category = "Creator Kit",
+            title = "Bangla Numbers, Batch Queue, Karaoke MP4, A/B Compare & Backup",
+            summary = "Convert Bengali numbers and abbreviations to spoken words, batch-render entire episode lists sequentially, export word-by-word karaoke MP4 subtitles, audition voices side by side, generate AI promo trailers, and back up your entire studio in one JSON.",
+            steps = listOf(
+                "Bangla Number-to-Words (১২→কথা): Tap ১২→কথা in Single Studio or Dialogue Lab to convert Bengali/ASCII digits, currency (৳৫০০), percentages (৫০%), decimals, and abbreviations (কি.মি., ড., মো., নং) into natural spoken Bengali while keeping speaker tags intact.",
+                "Multi-Episode Batch Render Queue: Inside Auto Chapter Splitter, tap Render All to synthesize every split episode sequentially into mastered WAV + SRT files saved straight to History with a live progress banner and Cancel button.",
+                "Dynamic Karaoke Word-by-Word Subtitles: In AI Lab > Scenes MP4, enable Karaoke Highlight alongside Synced Subtitles to light up the currently spoken word in glowing Cyan or Gold inside exported Reels/Shorts.",
+                "A/B Voice Compare Mode: Tap A/B in Single Studio or Dialogue Lab to audition two voice + Acoustic FX + Voice Morph combinations side by side on the same sample line, then apply A or B directly to Studio.",
+                "AI Trailer & Teaser Builder: Tap Trailer in Single Studio or Dialogue Lab to turn any story into a punchy 15–30 second hook-driven Bengali or English teaser script (Suspense/Thriller, Emotional, or Funny/High-Energy) with Copy, Studio, Dialogue, and Vault actions.",
+                "One-Tap Full Studio Backup & Restore: Open the top-right overflow menu (⋮) > Studio Backup & Restore to Share/Copy or Import/Restore a single JSON file bundling Custom Characters, Series Templates, Script Vault items, and Global Pronunciation Rules.",
+            ),
+            proTip = "Run ১২→কথা and Polish before launching Batch Render All on a multi-chapter story, then create a 15-second AI Trailer with Karaoke Highlight subtitles for Reels and Shorts promotion.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "pro_mastering_doctor_color_cast_stems_ideas",
+            number = 27,
+            category = "Pro Studio",
+            title = "Pro Mastering Chain, Script Doctor, Color Grade, Cast Bible & Stems",
+            summary = "Finish audio with offline De-Esser/Gate/Compressor DSP, optimize hooks and timing with AI Script Doctor, color-grade MP4s with Safe-Zone previews, export Series Cast Bibles and isolated stems, and spark episodes with Story Ideas.",
+            steps = listOf(
+                "Pro Audio Mastering Chain (DSP): After rendering in Single Studio or Dialogue Lab, tap Clean Voice, Podcast Warm, or Broadcast Pro to run pure-Kotlin Noise Gate, De-Esser (sibilance control), Soft-Knee Compressor, and Limiter.",
+                "AI Script Doctor & Time-Fitter: Tap Doctor in Single Studio or Dialogue Lab to get a Hook & Pacing Score (/100), actionable bullets, and a rewritten script tightened to 30s Reel, 60s Short, or 3m Episode.",
+                "Scenes MP4 Color Grading & Safe-Zone Guide: Pick Natural, Warm Golden, Midnight, Noir B&W, Horror Tint, or Vintage (applied live in preview and burned into the MP4). Toggle Safe-Zone Guide to align subtitles outside Reels/Shorts or YouTube UI buttons.",
+                "Series Cast Bible Card: Tap Cast Card in Dialogue Lab to view, copy, or share every character's voice, locale, rate/pitch, emotion, Acoustic FX, Voice Morph, and clone model binding.",
+                "Separate Stems Export: Dialogue Lab renders automatically save an isolated Dry Voice WAV stem and Ambience Bed WAV stem—tap Voice Stem or Bed Stem below the output player to share into CapCut or Premiere.",
+                "Story Idea & Hook Generator: Tap Ideas in Single Studio or Dialogue Lab to brainstorm 5 genre-matched Bengali or English concepts with 3-second spoken hooks ready for Studio, Dialogue Lab, or Script Vault.",
+            ),
+            proTip = "Run Story Ideas → Script Doctor (60s Short) → Render Master Dialogue → Broadcast Pro Mastering → Export Voice/Bed Stems for an end-to-end professional audio drama pipeline.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "visualizer_cue_podcast_miccheck_continuity",
+            number = 28,
+            category = "Pro Studio",
+            title = "Visualizers, Cue Timeline, Podcast RSS, Mic Check & Continuity AI",
+            summary = "Customize Scenes MP4 audio visualizers, sculpt turn pauses and SFX in a visual timeline, export Podcasting 2.0 JSON & RSS XML, verify room noise before recording, and track multi-episode story canon with AI.",
+            steps = listOf(
+                "Pro Audio Visualizer Styles (Scenes MP4): Inside AI Lab > Scenes MP4 (with Waveform Overlay enabled), choose Classic Bars, Pulse Ring, Mirror Bars, or Ambient Floating Particles to animate right inside your exported H.264 MP4.",
+                "Visual Cue & Pause Timeline Editor: Tap Cue Line in Dialogue Lab to adjust every speaker turn's pause (0–3000 ms), preview and attach per-line SFX stings, and switch scene ambience beds before applying cleanly back to the script.",
+                "Podcast RSS & Chapter Exporter: After synthesizing in Single Studio or Dialogue Lab, tap RSS & Chapters to generate copy/share-ready YouTube Timestamps, Podcasting 2.0 Chapters JSON, and valid RSS 2.0 <item> XML.",
+                "Mic Check & Room Quality Lab: Tap Mic Check in Single Studio or Dialogue Lab to run a real 5-second microphone check measuring Noise Floor (dB), Peak Headroom, Clipping Warnings, Dynamic Range, and a /100 Room Quality Score.",
+                "Series Continuity & Memory Sheet (AI): Tap Memory in Single Studio or Dialogue Lab to extract canon characters, plot facts, and open cliffhangers from your script, then generate Episode N+1 strictly honoring every saved fact.",
+            ),
+            proTip = "Run Mic Check before recording voice clone samples, and save a Series Continuity Memory Sheet after every episode so AI-generated sequels never contradict character names or past twists.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "outro_fade_contrast_reply_trimmer_prontest",
+            number = 29,
+            category = "Creator Kit",
+            title = "Outro CTA, Smooth Fade, Contrast Check, Reply AI & Clip Trimmer",
+            summary = "Close Reels with animated End-Cards, polish WAV endings with cosine fades, verify multi-speaker separation, convert viewer comments into reply scripts, trim shareable hook clips, and test pronunciation rules live.",
+            steps = listOf(
+                "Outro End-Card / CTA Builder (Scenes MP4): Add an optional Outro CTA message inside AI Lab > Scenes MP4 to burn a smooth fade-in closing card with your channel watermark into the final 3 seconds of exported MP4 videos (5s or longer).",
+                "Smooth Fade-In / Fade-Out & Tail Polish (DSP): After rendering in Single Studio or Dialogue Lab, tap Smooth Fade to apply pure-Kotlin cosine fade-in (1.0s), fade-out (1.5s), and gentle trailing silence (0.4s) right on the WAV master.",
+                "Voice Contrast Checker (Dialogue Lab): Tap Contrast in Dialogue Lab to analyze every speaker pair (/100 separation score), flag similar voice/pitch/rate combinations, and auto-separate speaker pitch and pacing with 1 tap.",
+                "Comment-to-Reel Reply Script (AI): Tap Reply in Single Studio or Dialogue Lab to paste any viewer comment and generate a punchy 15–30 second Bengali or English spoken reply script tailored to your chosen tone.",
+                "Audio Hook & Status Clip Trimmer: Tap Trim Clip after rendering in Single Studio or Dialogue Lab to slice precise Start/End excerpts (with First 15s, First 30s, and Last 15s presets) and share polished WAV clips directly.",
+                "Pronunciation Dictionary Test Bench: Tap Test Dict in Single Studio or Dialogue Lab to preview live global rule substitutions, inspect matched entries, and audition the resolved text immediately through your selected TTS voice.",
+            ),
+            proTip = "After rendering a Dialogue episode, run Smooth Fade → Trim Clip (First 15s) to cut a clean WhatsApp/Reels teaser hook, then brand the full Scenes MP4 with both an Intro Title Card and Outro CTA End-Card.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "compactor_bumpers_pace_titles_midroll_platform",
+            number = 30,
+            category = "Pro Studio",
+            title = "Gap Compactor, Bumpers, WPM Heatmap, Title AI & Export Profiles",
+            summary = "Tighten dead-air pauses offline, stitch custom intro/outro jingles, inspect line-by-line speaking pace, rank titles/hooks with AI, drop mid-roll promos into scripts, and export ready files per platform.",
+            steps = listOf(
+                "Silence & Gap Auto-Compactor (DSP): Tap Compact Gaps after rendering in Single Studio or Dialogue Lab to detect internal dead-air pauses longer than ~0.9s and smoothly tighten them with anti-click micro-fades.",
+                "Custom Intro / Outro Bumper Stitcher: Tap Bumpers to pick any WAV/MP3/M4A jingle for the start and end of your show, preview both clips, tune the crossfade overlap (0–900 ms), and stitch them onto your master WAV.",
+                "Speaking Pace & WPM Heatmap: Tap Pace in Single Studio or Dialogue Lab to inspect estimated WPM per speaker and per line with color-coded bars (Slow / Ideal / Fast) plus total speech vs pause timing.",
+                "Title & Hook A/B Scorer (AI): Tap Titles AI to evaluate up to 5 YouTube/Reels titles or hooks, receive ranked CTR/retention scores (/100) with reasoning, copy upgrades, or insert the winner at the top of your script.",
+                "Mid-Roll Promo / Ad-Read Injector: Tap Mid-Roll to insert preset Subscribe CTAs, next-episode teasers, or sponsor reads at the Opening, Mid-Roll, or Outro of your script (with optional chime SFX cue in Dialogue Lab).",
+                "1-Tap Platform Export Profiles: Tap Export Pack after rendering to auto-master, tighten gaps when needed, and share YouTube Long (-14 dB WAV), Reels/Shorts (tight WAV), WhatsApp Voice M4A, or Audiobook (-18 dB WAV).",
+            ),
+            proTip = "Check Pace before rendering to spot rushed lines, attach your channel's Intro/Outro Bumpers once, then finish every episode with Export Pack → WhatsApp Voice M4A for instant sharing and Reels/Shorts for vertical video.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "sanitizer_repeats_coverart_tempo_polls_retention",
+            number = 31,
+            category = "Creator Kit",
+            title = "Script Cleaner, Cover Art Studio, Tempo DSP, Polls & Retention AI",
+            summary = "Polish copied text offline, spot repeated/filler words, design branded episode thumbnails, shift audio tempo without changing pitch, draft community polls, and catch listener drop-off risks with AI.",
+            steps = listOf(
+                "One-Tap Script Sanitizer & Repeat Checker: Tap Clean & Dup in Single Studio or Dialogue Lab to strip emojis, links, hashtags, markdown, and invisible chars (keeping speaker & pause tags safe), flag repeated/filler words, and remove consecutive duplicate words.",
+                "Episode Cover Art & Thumbnail Studio: Tap Cover Art to combine your Scenes MP4 artwork or any gallery photo with bold EN/বাংলা headlines, Episode Badge pill, Watermark, dark gradient scrim, and export high-res 16:9, 9:16, or 1:1 PNG.",
+                "Pitch-Safe Tempo / Speed Adjuster (DSP): Tap Tempo DSP after rendering in Single Studio or Dialogue Lab to slow down (0.85x Horror) or speed up (1.20x Reels) master WAV files offline using Hann-windowed WSOLA time-stretching without changing pitch.",
+                "Community Poll & Quiz Generator (AI): Tap Polls AI to turn any script into 3 engaging YouTube Community, Facebook, or Telegram poll posts with options and comment prompts ready to copy.",
+                "Listener Retention & Drop-Off Risk AI: Tap Retention to score your script (/100) and pinpoint High/Medium/Low skip-risk moments with actionable pattern-interrupt fixes.",
+            ),
+            proTip = "Before publishing any episode, run Clean & Dup → Retention Check → Export Cover Art PNG + Polls AI to boost click-through rate, watch time, and community engagement together.",
+            accent = ManualAccent.VIOLET,
+        ),
+        ManualSection(
+            id = "stereo_plosive_diff_checklist_cue_sponsor",
+            number = 32,
+            category = "Pro Studio",
+            title = "3D Stereo Pan, De-Pop DSP, Diff, Checklist, Cue AI & Sponsor AI",
+            summary = "Position speakers in a headphone 3D stage, remove mic pops & breaths offline, compare script drafts side by side, track episode launches, design AI sound cue sheets, and write host-read sponsor spots.",
+            steps = listOf(
+                "Stereo Pan & 3D Audio Stage (Offline DSP): Tap 3D Stereo after rendering in Single Studio or Dialogue Lab to pan speakers Left/Center/Right with equal-power audio depth, room crossfeed width, and live visual stage arc, then play or share a stereo WAV.",
+                "Plosive & De-Breath Softener (Offline DSP): Tap De-Pop/Breath to apply a Butterworth high-pass filter, low-band mic pop transient ducking, and a gentle breath-tail gate using Subtle, Podcast, or Broadcast Pop-Cut presets.",
+                "Script Diff & Version Comparator: Tap Diff in Single Studio or Dialogue Lab to compare your current script against a pinned baseline or pasted draft with color-coded +added / -removed lines, match %, and 1-tap Revert.",
+                "Episode Release Checklist & Scheduler: Tap Checklist to manage episode launch plans offline across Script, Clean, Voice, Master, SRT, Cover Art, Polls & Titles, and Published Live steps with progress bars and target dates.",
+                "AI SFX & Music Cue Planner: Tap Cue Sheet AI to generate a beat-by-beat ambience, SFX sting, silence, and ducking plan from your script, copy the full cue sheet, or insert suggested tags directly into the script.",
+                "AI Sponsor & Ad-Read Writer: Tap Sponsor AI to write natural 15s, 30s, or 60s host-read sponsor/affiliate spots in বাংলা or English, then send straight into Mid-Roll Promo in 1 tap.",
+            ),
+            proTip = "Use Diff after running Script Doctor or Clean & Dup to verify every word change, then export 3D Stereo WAV for headphone listeners and track upload readiness in Checklist.",
+            accent = ManualAccent.CYAN,
+        ),
+        ManualSection(
+            id = "subtitles_lufs_roomtone_memos_promo_cuecard",
+            number = 33,
+            category = "Pro Studio",
+            title = "Subtitle Editor, LUFS Audit, Room Tone, Memos, Promo AI & Cue Card",
+            summary = "Edit and re-time captions, verify YouTube/Spotify/ACX loudness, warm dead silence with Room Tone DSP, capture vocal memos, generate pinned comments & broadcast alerts, and print actor cue cards.",
+            steps = listOf(
+                "Subtitle Editor & Time-Shifter (.SRT/.VTT): Tap Edit SRT after rendering to fix caption spelling, shift all timestamps forward/backward (-2.5s to +2.5s), apply updated cues back to the master, or export clean .SRT/.VTT files.",
+                "Broadcast Loudness (LUFS) & ACX Audit: Tap LUFS Audit to measure gated Integrated LUFS, Peak dBFS, RMS, Crest Factor, DC Offset, and digital clips with Pass/Warn/Fail badges for YouTube, Spotify, Podcast, and Audiobook/ACX.",
+                "Room Tone & Analog Warmth (Offline DSP): Tap Room Tone to blend Studio Room, Warm Tape, Soft Vinyl, or Open Air comfort noise (-46 dB to -26 dB) with optional soft analog saturation so pauses feel organic and human.",
+                "Voice Memo Scratchpad Recorder: Tap Memos in Single Studio or Dialogue Lab to record quick vocal ideas offline, replay/share them, or send straight to AI Transcribe in 1 tap.",
+                "Pinned Comment & Broadcast AI: Tap Promo AI to generate a YouTube pinned comment, Facebook caption, and Telegram/WhatsApp broadcast alert in বাংলা or English ready to copy.",
+                "Director's Delivery Cue Card: Tap Cue Card to view speaker-filtered emotion, pause, FX, pace hints, and tricky pronunciation words—then copy or share as a printable .TXT guide.",
+            ),
+            proTip = "Before publishing, run Room Tone (Studio Room -38 dB) → LUFS Audit → Edit SRT so your audio passes broadcast checks and captions stay perfectly synced.",
+            accent = ManualAccent.MINT,
+        ),
+        ManualSection(
+            id = "ab_ducking_bleep_readtime_watermark_quiz",
+            number = 34,
+            category = "Pro Studio",
+            title = "A/B Compare, Auto-Ducking, Bleep Mask, Read-Time, Watermark & Quiz AI",
+            summary = "Compare Dry vs. Master audio side-by-side, mix sidechain auto-ducked BGM, mask words with 1000 Hz bleep or mute, fit scripts to broadcast slots, stamp preview watermarks, and generate listener quizzes, FAQs & CTAs.",
+            steps = listOf(
+                "Master A/B Comparator: Tap A/B Compare after running Room Tone, Auto-Ducking, Bleep/Mute, or Watermark to switch playback at the exact same position between Raw (A) and Master (B), inspect RMS/Peak/Crest deltas, or revert back to Raw.",
+                "Auto-Ducking & BGM Sidechain (Offline DSP): Tap Auto-Duck to blend built-in Warm Lo-fi Pad, Cinematic Pulse, Newsroom Bed, Calm Drone, or an imported audio track with configurable Duck Depth, Threshold, Attack, and Release.",
+                "Bleep Censor & Timestamp Muter (Offline DSP): Tap Bleep/Mute to queue one or more time ranges and replace them with a 1000 Hz broadcast bleep, soft harmonic chime, or smooth tapered silence.",
+                "Read-Time & Slot Fit Calculator: Tap Read Time before synthesis to check Slow (110), Normal (140), Fast (175), or custom WPM duration, Bengali/English syllable readability, and fit against 15s/30s/60s/3m/5m/10m slots.",
+                "Audio Watermark & Sonic Logo (Offline DSP): Tap Watermark to embed a subtle Sonic Chime, Two-Tone Tag, Broadcast Ping, or custom sonic logo periodically or at Intro+Outro to protect client previews.",
+                "AI Listener Quiz, FAQ & CTA: Tap Quiz AI to generate 3 multiple-choice quiz questions, episode trivia, 3 listener FAQs, and 2 spoken CTA scripts in বাংলা or English—copy or append CTAs straight into your script.",
+            ),
+            proTip = "Run Read Time first to lock your target length, apply Auto-Ducking for polished storytelling polish, then check A/B Compare before exporting or sending a Watermarked client preview.",
+            accent = ManualAccent.CYAN,
+        ),
     )
 }
 
@@ -528,17 +896,58 @@ object UserManualPdfGenerator {
             strokeWidth = 0.75f
         }
 
-        // Dynamic spacing so all chapters fit cleanly inside the Table of Contents card
-        val rowStep = (300f / UserManualCatalog.sections.size.coerceAtLeast(1)).coerceIn(22f, 30f)
-        var ty = 362f
-        UserManualCatalog.sections.forEachIndexed { idx, s ->
-            c.drawText(s.number.toString().padStart(2, '0'), MARGIN_X + 24f, ty, tocNumPaint)
-            c.drawText(s.title, MARGIN_X + 54f, ty, tocItemPaint)
-            c.drawText(s.category, PAGE_WIDTH - MARGIN_X - 24f, ty, tocCatPaint)
-            if (idx < UserManualCatalog.sections.lastIndex) {
-                c.drawLine(MARGIN_X + 24f, ty + 9f, PAGE_WIDTH - MARGIN_X - 24f, ty + 9f, tocDivider)
+        // Dynamic layout: single column for <= 16 chapters, crisp 2-column grid for 17+
+        val sections = UserManualCatalog.sections
+        if (sections.size <= 16) {
+            val rowStep = (308f / sections.size.coerceAtLeast(1)).coerceIn(18f, 30f)
+            var ty = 362f
+            sections.forEachIndexed { idx, s ->
+                c.drawText(s.number.toString().padStart(2, '0'), MARGIN_X + 24f, ty, tocNumPaint)
+                c.drawText(s.title, MARGIN_X + 54f, ty, tocItemPaint)
+                c.drawText(s.category, PAGE_WIDTH - MARGIN_X - 24f, ty, tocCatPaint)
+                if (idx < sections.lastIndex) {
+                    c.drawLine(MARGIN_X + 24f, ty + 9f, PAGE_WIDTH - MARGIN_X - 24f, ty + 9f, tocDivider)
+                }
+                ty += rowStep
             }
-            ty += rowStep
+        } else {
+            val split = (sections.size + 1) / 2
+            val leftCol = sections.take(split)
+            val rightCol = sections.drop(split)
+            val colWidth = (PAGE_WIDTH - MARGIN_X * 2f - 48f - 18f) / 2f
+            val leftX = MARGIN_X + 24f
+            val rightX = leftX + colWidth + 18f
+            val rowStep = (304f / split.coerceAtLeast(1)).coerceIn(22f, 30f)
+            val compactItemPaint = Paint(tocItemPaint).apply { textSize = 9.0f }
+            val compactNumPaint = Paint(tocNumPaint).apply { textSize = 8.5f }
+            val compactCatPaint = Paint(tocCatPaint).apply {
+                textSize = 7.2f
+                textAlign = Paint.Align.LEFT
+            }
+
+            fun drawEntry(s: ManualSection, baseX: Float, y: Float, drawDivider: Boolean) {
+                c.drawText(s.number.toString().padStart(2, '0'), baseX, y, compactNumPaint)
+                val maxTitleW = colWidth - 24f
+                var label = s.title
+                if (compactItemPaint.measureText(label) > maxTitleW) {
+                    while (label.length > 4 && compactItemPaint.measureText("$label…") > maxTitleW) {
+                        label = label.dropLast(1)
+                    }
+                    label = "$label…"
+                }
+                c.drawText(label, baseX + 22f, y, compactItemPaint)
+                c.drawText(s.category.uppercase(Locale.US), baseX + 22f, y + 9.5f, compactCatPaint)
+                if (drawDivider) {
+                    c.drawLine(baseX, y + 14.5f, baseX + colWidth, y + 14.5f, tocDivider)
+                }
+            }
+
+            leftCol.forEachIndexed { idx, s ->
+                drawEntry(s, leftX, 360f + idx * rowStep, idx < leftCol.lastIndex)
+            }
+            rightCol.forEachIndexed { idx, s ->
+                drawEntry(s, rightX, 360f + idx * rowStep, idx < rightCol.lastIndex)
+            }
         }
 
         // Cover footer metadata

@@ -290,6 +290,8 @@ class AndroidTtsEngine(private val context: Context) {
         filePrefix: String = "tts",
         emotionConfig: LineEmotionConfig = LineEmotionConfig(),
         masteringStage: LineMasteringStage = LineMasteringStage(),
+        acousticFilter: AcousticFilter = AcousticFilter.NONE,
+        voiceMorph: VoiceMorphEffect = VoiceMorphEffect.NONE,
     ): SynthesisResult = synthesisMutex.withLock {
         val engine = tts ?: throw IllegalStateException("TTS engine is not initialized.")
         if (_status.value == TtsEngineStatus.UNAVAILABLE) {
@@ -301,67 +303,176 @@ class AndroidTtsEngine(private val context: Context) {
 
         val resolvedId = resolveVoiceId(voiceId)
         val voiceInfo = _voices.value.firstOrNull { it.id == resolvedId }
-        val spokenText = TextAnalyzer.applyPronunciation(
-            text = cleaned,
-            rules = rules,
-            voiceLocale = voiceInfo?.localeTag ?: Locale.US.toLanguageTag(),
-        )
+        val voiceLocale = voiceInfo?.localeTag ?: Locale.US.toLanguageTag()
 
         _status.value = TtsEngineStatus.SYNTHESIZING
         try {
             val id = "${filePrefix}_${UUID.randomUUID().toString().take(8)}"
-            val rawFile = File(exportsDir, "$id.wav")
+            val targetFile = File(outputDir, "$id.wav")
 
-            val effRate = EmotionModulation.effectiveRatePercent(ratePercent, emotionConfig)
-            val effPitch = EmotionModulation.effectivePitchPercent(pitchPercent, emotionConfig)
-            val effVolume = EmotionModulation.effectiveVolumePercent(volumePercent, emotionConfig)
+            if (InlineScriptTags.hasTags(cleaned)) {
+                val segments = InlineScriptTags.parseSegments(cleaned)
+                val segPcms = mutableListOf<WavPcmData>()
+                val segCues = mutableListOf<SubtitleCue>()
+                var cursorMs = 0L
+                var sampleRate = WavAudioProcessor.TARGET_SAMPLE_RATE
+                val baseCueList = mutableListOf<String>()
+                var lastEffRate = ratePercent
 
-            applyVoiceConfig(engine, resolvedId, effRate, effPitch)
-            utteranceSourceText[id] = spokenText
-            synchronized(rangeEvents) { rangeEvents.remove(id) }
+                for ((segIdx, seg) in segments.withIndex()) {
+                    val segText = seg.text.trim()
+                    val segEmotionCfg = if (seg.emotionOverride != null) {
+                        LineEmotionConfig(
+                            emotion = seg.emotionOverride,
+                            intensityPercent = emotionConfig.clampedIntensity.takeIf { it > 0 } ?: 75,
+                        )
+                    } else {
+                        emotionConfig
+                    }
+                    val effRate = EmotionModulation.effectiveRatePercent(ratePercent, segEmotionCfg)
+                    val effPitch = EmotionModulation.effectivePitchPercent(pitchPercent, segEmotionCfg)
+                    val effVolume = EmotionModulation.effectiveVolumePercent(volumePercent, segEmotionCfg)
+                    lastEffRate = effRate
 
-            synthesizeToFileSuspend(engine, spokenText, rawFile, id)
+                    if (segText.isNotEmpty()) {
+                        baseCueList.add(segText)
+                        val spokenSeg = TextAnalyzer.applyPronunciation(segText, rules, voiceLocale)
+                        val segId = "${id}_s$segIdx"
+                        val segFile = File(exportsDir, "$segId.wav")
+                        applyVoiceConfig(engine, resolvedId, effRate, effPitch)
+                        utteranceSourceText[segId] = spokenSeg
+                        synchronized(rangeEvents) { rangeEvents.remove(segId) }
+                        synthesizeToFileSuspend(engine, spokenSeg, segFile, segId)
+                        val segPcm = withContext(Dispatchers.IO) {
+                            var pcm = WavAudioProcessor.readWav(segFile)
+                            pcm = EmotionModulation.applyEmotionDsp(pcm, segEmotionCfg)
+                            pcm = MasteringDspStage.applyMasteringStage(pcm, masteringStage)
+                            pcm = VoiceMorphEngine.apply(pcm, voiceMorph)
+                            pcm = AcousticFilterEngine.apply(pcm, acousticFilter)
+                            pcm = WavAudioProcessor.applyVolumePercent(pcm, effVolume)
+                            runCatching { segFile.delete() }
+                            pcm
+                        }
+                        if (segPcm.samples.isNotEmpty()) {
+                            sampleRate = segPcm.sampleRate
+                            segPcms.add(segPcm)
+                            val durMs = segPcm.durationMs
+                            segCues.add(
+                                SubtitleCue(
+                                    startMs = cursorMs,
+                                    endMs = cursorMs + durMs,
+                                    text = segText,
+                                    speaker = speaker,
+                                ),
+                            )
+                            cursorMs += durMs
+                        }
+                    }
 
-            val result = withContext(Dispatchers.IO) {
-                val targetFile = if (outputDir == exportsDir) rawFile else File(outputDir, "$id.wav")
-                var pcm = WavAudioProcessor.readWav(rawFile)
-                pcm = EmotionModulation.applyEmotionDsp(pcm, emotionConfig)
-                pcm = MasteringDspStage.applyMasteringStage(pcm, masteringStage)
-                pcm = WavAudioProcessor.applyVolumePercent(pcm, effVolume)
-                val modified = effVolume != 0 ||
-                    (emotionConfig.emotion != LineEmotion.NEUTRAL && emotionConfig.clampedIntensity > 0) ||
-                    masteringStage.isActive
-                if (targetFile != rawFile) {
-                    WavAudioProcessor.writeWav(targetFile, pcm)
-                    rawFile.delete()
-                } else if (modified) {
-                    WavAudioProcessor.writeWav(rawFile, pcm)
+                    if (seg.pauseAfterMs > 0L) {
+                        val silenceLen = ((sampleRate * seg.pauseAfterMs) / 1000L).toInt().coerceAtLeast(1)
+                        segPcms.add(WavPcmData(sampleRate, ShortArray(silenceLen)))
+                        cursorMs += seg.pauseAfterMs
+                    }
                 }
 
-                val durationMs = pcm.durationMs
-                val cues = buildCuesFromRangesOrFallback(id, cleaned, durationMs, speaker)
-                val srt = TextAnalyzer.formatSrt(cues)
-                val vtt = TextAnalyzer.formatVtt(cues)
-                val metrics = TextAnalyzer.analyzeText(cleaned, effRate)
-                val peaks = WavAudioProcessor.extractWaveformPeaks(pcm, 64)
-                val stats = WavAudioProcessor.computeStats(pcm, clipCount = 1)
+                val result = withContext(Dispatchers.IO) {
+                    val totalSamples = segPcms.sumOf { it.samples.size }
+                    val merged = ShortArray(totalSamples)
+                    var offset = 0
+                    for (p in segPcms) {
+                        p.samples.copyInto(merged, destinationOffset = offset)
+                        offset += p.samples.size
+                    }
+                    val finalPcm = WavPcmData(sampleRate, merged)
+                    WavAudioProcessor.writeWav(targetFile, finalPcm)
 
-                SynthesisResult(
-                    id = id,
-                    audioPath = targetFile.absolutePath,
-                    durationMs = durationMs,
-                    charCount = metrics.charCount,
-                    wordCount = metrics.wordCount,
-                    voiceLabel = voiceInfo?.displayName ?: resolvedId,
-                    cues = cues,
-                    srtContent = srt,
-                    vttContent = vtt,
-                    waveformPeaks = peaks,
-                    mixStats = stats,
-                    mode = "single",
+                    val plainScript = baseCueList.joinToString(" ").ifBlank { InlineScriptTags.stripTags(cleaned) }
+                    val durationMs = finalPcm.durationMs
+                    val srt = TextAnalyzer.formatSrt(segCues)
+                    val vtt = TextAnalyzer.formatVtt(segCues)
+                    val metrics = TextAnalyzer.analyzeText(plainScript, lastEffRate)
+                    val peaks = WavAudioProcessor.extractWaveformPeaks(finalPcm, 64)
+                    val stats = WavAudioProcessor.computeStats(finalPcm, clipCount = segPcms.size.coerceAtLeast(1))
+
+                    SynthesisResult(
+                        id = id,
+                        audioPath = targetFile.absolutePath,
+                        durationMs = durationMs,
+                        charCount = metrics.charCount,
+                        wordCount = metrics.wordCount,
+                        voiceLabel = voiceInfo?.displayName ?: resolvedId,
+                        cues = segCues,
+                        srtContent = srt,
+                        vttContent = vtt,
+                        waveformPeaks = peaks,
+                        mixStats = stats,
+                        mode = "single",
+                    )
+                }
+                result
+            } else {
+                val spokenText = TextAnalyzer.applyPronunciation(
+                    text = cleaned,
+                    rules = rules,
+                    voiceLocale = voiceLocale,
                 )
+                val rawFile = File(exportsDir, "$id.wav")
+
+                val effRate = EmotionModulation.effectiveRatePercent(ratePercent, emotionConfig)
+                val effPitch = EmotionModulation.effectivePitchPercent(pitchPercent, emotionConfig)
+                val effVolume = EmotionModulation.effectiveVolumePercent(volumePercent, emotionConfig)
+
+                applyVoiceConfig(engine, resolvedId, effRate, effPitch)
+                utteranceSourceText[id] = spokenText
+                synchronized(rangeEvents) { rangeEvents.remove(id) }
+
+                synthesizeToFileSuspend(engine, spokenText, rawFile, id)
+
+                val result = withContext(Dispatchers.IO) {
+                    var pcm = WavAudioProcessor.readWav(rawFile)
+                    pcm = EmotionModulation.applyEmotionDsp(pcm, emotionConfig)
+                    pcm = MasteringDspStage.applyMasteringStage(pcm, masteringStage)
+                    pcm = VoiceMorphEngine.apply(pcm, voiceMorph)
+                    pcm = AcousticFilterEngine.apply(pcm, acousticFilter)
+                    pcm = WavAudioProcessor.applyVolumePercent(pcm, effVolume)
+                    val modified = effVolume != 0 ||
+                        (emotionConfig.emotion != LineEmotion.NEUTRAL && emotionConfig.clampedIntensity > 0) ||
+                        masteringStage.isActive ||
+                        voiceMorph != VoiceMorphEffect.NONE ||
+                        acousticFilter != AcousticFilter.NONE
+                    if (targetFile != rawFile) {
+                        WavAudioProcessor.writeWav(targetFile, pcm)
+                        rawFile.delete()
+                    } else if (modified) {
+                        WavAudioProcessor.writeWav(rawFile, pcm)
+                    }
+
+                    val durationMs = pcm.durationMs
+                    val cues = buildCuesFromRangesOrFallback(id, cleaned, durationMs, speaker)
+                    val srt = TextAnalyzer.formatSrt(cues)
+                    val vtt = TextAnalyzer.formatVtt(cues)
+                    val metrics = TextAnalyzer.analyzeText(cleaned, effRate)
+                    val peaks = WavAudioProcessor.extractWaveformPeaks(pcm, 64)
+                    val stats = WavAudioProcessor.computeStats(pcm, clipCount = 1)
+
+                    SynthesisResult(
+                        id = id,
+                        audioPath = targetFile.absolutePath,
+                        durationMs = durationMs,
+                        charCount = metrics.charCount,
+                        wordCount = metrics.wordCount,
+                        voiceLabel = voiceInfo?.displayName ?: resolvedId,
+                        cues = cues,
+                        srtContent = srt,
+                        vttContent = vtt,
+                        waveformPeaks = peaks,
+                        mixStats = stats,
+                        mode = "single",
+                    )
+                }
+                result
             }
-            result
         } finally {
             _status.value = if (tts != null) TtsEngineStatus.READY else TtsEngineStatus.UNAVAILABLE
         }
@@ -415,7 +526,9 @@ class AndroidTtsEngine(private val context: Context) {
                 val pcm = withContext(Dispatchers.IO) {
                     val modulated = EmotionModulation.applyEmotionDsp(WavAudioProcessor.readWav(tmpFile), line.emotionConfig)
                     val mastered = MasteringDspStage.applyMasteringStage(modulated, line.masteringStage)
-                    WavAudioProcessor.applyVolumePercent(mastered, effVolume)
+                    val morphed = VoiceMorphEngine.apply(mastered, line.voiceMorph)
+                    val filtered = AcousticFilterEngine.apply(morphed, line.acousticFilter)
+                    WavAudioProcessor.applyVolumePercent(filtered, effVolume)
                 }
                 val cues = buildCuesFromRangesOrFallback(uttId, line.text.trim(), pcm.durationMs, line.speaker)
                 val metrics = TextAnalyzer.analyzeText(line.text, effRate)

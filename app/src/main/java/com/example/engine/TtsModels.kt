@@ -43,6 +43,11 @@ data class DialogueLine(
     val pauseAfterMs: Int = 350,
     val emotionConfig: LineEmotionConfig = LineEmotionConfig(),
     val masteringStage: LineMasteringStage = LineMasteringStage(),
+    val customVoiceOverrideId: String? = null,
+    val sfxStingId: String? = null,
+    val sceneAmbienceId: String? = null,
+    val acousticFilter: AcousticFilter = AcousticFilter.NONE,
+    val voiceMorph: VoiceMorphEffect = VoiceMorphEffect.NONE,
 )
 
 /** Spelling-to-spoken pronunciation override rule (ported from studio_audio.pronunciation). */
@@ -218,6 +223,51 @@ object BuiltInPresets {
             ratePercent = -6,
             pitchPercent = -18,
             volumePercent = 6,
+        ),
+        VoicePreset(
+            id = "bn_bd_drama_female",
+            name = "BD Drama Female",
+            description = "Emotional Bangladeshi Bengali lead for AI drama & heartbreak",
+            preferredLocale = "bn-BD",
+            ratePercent = -12,
+            pitchPercent = 6,
+            volumePercent = 4,
+        ),
+        VoicePreset(
+            id = "bn_bd_drama_male",
+            name = "BD Drama Male",
+            description = "Deep Dhaka cinema baritone for thrillers & dramatic narration",
+            preferredLocale = "bn-BD",
+            ratePercent = -16,
+            pitchPercent = -26,
+            volumePercent = 10,
+        ),
+        VoicePreset(
+            id = "en_drama_female",
+            name = "Drama Heroine (EN)",
+            description = "Tense British thriller lead for noir & prestige AI drama",
+            preferredLocale = "en-GB",
+            ratePercent = -12,
+            pitchPercent = -6,
+            volumePercent = 4,
+        ),
+        VoicePreset(
+            id = "en_villain_male",
+            name = "Dark Villain (EN)",
+            description = "Menacing slow-burn baritone for antagonists & suspense",
+            preferredLocale = "en-GB",
+            ratePercent = -15,
+            pitchPercent = -24,
+            volumePercent = 8,
+        ),
+        VoicePreset(
+            id = "en_suspense_whisper",
+            name = "Suspense Whisper",
+            description = "Hushed dramatic cadence for horror, mystery & eerie twists",
+            preferredLocale = "en-US",
+            ratePercent = -20,
+            pitchPercent = -10,
+            volumePercent = -6,
         ),
     )
 

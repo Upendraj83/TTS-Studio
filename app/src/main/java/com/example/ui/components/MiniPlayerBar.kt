@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +41,7 @@ import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.MintAccent
 import java.util.Locale
 
-/** Persistent compact audio player docked above the navigation bar while audio is loaded. */
+/** Persistent compact audiobook-ready audio player docked above the navigation bar. */
 @Composable
 fun MiniPlayerBar(
     playback: PlaybackState,
@@ -47,6 +49,9 @@ fun MiniPlayerBar(
     onCycleSpeed: () -> Unit,
     onToggleLoop: () -> Unit,
     onStop: () -> Unit,
+    onSkipBackward: () -> Unit = {},
+    onSkipForward: () -> Unit = {},
+    onCycleSleepTimer: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val activePath = playback.activePath ?: return
@@ -54,6 +59,13 @@ fun MiniPlayerBar(
         "${playback.playbackSpeed.toInt()}x"
     } else {
         String.format(Locale.US, "%.2gx", playback.playbackSpeed)
+    }
+    val sleepLabel = if (playback.sleepRemainingSec > 0) {
+        val m = playback.sleepRemainingSec / 60
+        val s = playback.sleepRemainingSec % 60
+        if (m > 0) "${m}m" else "${s}s"
+    } else {
+        ""
     }
 
     Surface(
@@ -78,7 +90,7 @@ fun MiniPlayerBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 10.dp, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -112,26 +124,15 @@ fun MiniPlayerBar(
                     )
                 }
 
-                TextButton(
-                    onClick = onCycleSpeed,
-                    modifier = Modifier.testTag("mini_player_speed"),
-                ) {
-                    Text(
-                        text = speedText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MintAccent,
-                    )
-                }
-
                 IconButton(
-                    onClick = onToggleLoop,
-                    modifier = Modifier.testTag("mini_player_loop"),
+                    onClick = onSkipBackward,
+                    modifier = Modifier.testTag("mini_player_skip_back"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Repeat,
-                        contentDescription = if (playback.isLooping) "Disable loop" else "Enable loop",
-                        tint = if (playback.isLooping) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        imageVector = Icons.Rounded.Replay10,
+                        contentDescription = "Back 10 seconds",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
 
@@ -147,13 +148,73 @@ fun MiniPlayerBar(
                 }
 
                 IconButton(
+                    onClick = onSkipForward,
+                    modifier = Modifier.testTag("mini_player_skip_forward"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Forward10,
+                        contentDescription = "Forward 10 seconds",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                IconButton(
                     onClick = onStop,
                     modifier = Modifier.testTag("mini_player_close"),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Stop playback",
-                        tint = Color(0xFF9AA4B2),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TextButton(
+                    onClick = onCycleSpeed,
+                    modifier = Modifier.testTag("mini_player_speed"),
+                ) {
+                    Text(
+                        text = speedText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MintAccent,
+                    )
+                }
+
+                TextButton(
+                    onClick = onCycleSleepTimer,
+                    modifier = Modifier.testTag("mini_player_sleep_timer"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bedtime,
+                        contentDescription = "Sleep timer",
+                        tint = if (playback.sleepRemainingSec > 0) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (sleepLabel.isNotEmpty()) " $sleepLabel" else " Sleep",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (playback.sleepRemainingSec > 0) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                IconButton(
+                    onClick = onToggleLoop,
+                    modifier = Modifier.testTag("mini_player_loop"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Repeat,
+                        contentDescription = if (playback.isLooping) "Disable loop" else "Enable loop",
+                        tint = if (playback.isLooping) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }

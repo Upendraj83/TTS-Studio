@@ -1,9 +1,14 @@
 package com.example.data
 
+import com.example.engine.ClonedSpeakerModel
+import com.example.engine.GlobalPronunciationStore
 import com.example.engine.LineEmotion
 import com.example.engine.LineEmotionConfig
 import com.example.engine.LineMasteringStage
+import com.example.engine.LivePhraseEntry
+import com.example.engine.LivePhrasebookStore
 import com.example.engine.PronunciationRule
+import com.example.engine.VoiceCloningEngine
 import com.example.engine.VoicePreset
 import org.json.JSONArray
 import org.json.JSONObject
@@ -137,6 +142,9 @@ object StudioBackupManager {
     data class FullBackup(
         val projects: List<Triple<ProjectEntity, List<ProjectLineEntity>, List<PronunciationRule>>>,
         val presets: List<VoicePreset>,
+        val globalPronunciationRules: List<PronunciationRule> = emptyList(),
+        val livePhrasebook: List<LivePhraseEntry> = emptyList(),
+        val clonedModels: List<ClonedSpeakerModel> = emptyList(),
     )
 
     fun exportFullBackupJson(
@@ -144,9 +152,12 @@ object StudioBackupManager {
         presets: List<VoicePreset>,
         emotions: Map<String, LineEmotionConfig> = emptyMap(),
         masteringStages: Map<String, LineMasteringStage> = emptyMap(),
+        globalPronunciationRules: List<PronunciationRule> = emptyList(),
+        livePhrasebook: List<LivePhraseEntry> = emptyList(),
+        clonedModels: List<ClonedSpeakerModel> = emptyList(),
     ): String {
         val root = JSONObject()
-        root.put("format", "tts_studio_backup_v1")
+        root.put("format", "tts_studio_backup_v2")
         root.put("exportedAtMs", System.currentTimeMillis())
 
         val projArr = JSONArray()
@@ -180,6 +191,9 @@ object StudioBackupManager {
             )
         }
         root.put("presets", presetArr)
+        root.put("globalPronunciationRules", JSONArray(GlobalPronunciationStore.serialize(globalPronunciationRules)))
+        root.put("livePhrasebook", JSONArray(LivePhrasebookStore.serialize(livePhrasebook)))
+        root.put("clonedModels", JSONArray(VoiceCloningEngine.serializeModels(clonedModels)))
         return root.toString(2)
     }
 
@@ -217,6 +231,18 @@ object StudioBackupManager {
                 voiceId = o.optString("voiceId").ifBlank { null },
             )
         }
-        return FullBackup(projects, presets)
+        val globalRules = GlobalPronunciationStore.deserialize(root.optJSONArray("globalPronunciationRules")?.toString())
+        val phrasebook = LivePhrasebookStore.deserialize(root.optJSONArray("livePhrasebook")?.toString())
+        val clonedModels = root.optJSONArray("clonedModels")?.toString()?.let {
+            VoiceCloningEngine.deserializeModels(it)
+        }.orEmpty()
+
+        return FullBackup(
+            projects = projects,
+            presets = presets,
+            globalPronunciationRules = globalRules,
+            livePhrasebook = phrasebook,
+            clonedModels = clonedModels,
+        )
     }
 }

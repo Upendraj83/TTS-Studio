@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -38,7 +38,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +50,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +59,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +78,7 @@ import com.example.engine.TextAnalyzer
 import com.example.firebase.TranscriptRecord
 import com.example.ui.TranscribeUiState
 import com.example.ui.components.EmptyStudioPlaceholder
+import com.example.ui.components.NeuralVoiceRecorderConsole
 import com.example.ui.components.StudioCard
 import com.example.ui.theme.CoralContainer
 import com.example.ui.theme.CoralError
@@ -88,6 +94,7 @@ fun TranscribeScreen(
     onToggleTimestamps: (Boolean) -> Unit,
     onStartRecording: () -> Unit,
     onStopAndTranscribe: () -> Unit,
+    onDiscardRecording: () -> Unit = {},
     onTranscribeUri: (Uri) -> Unit,
     onTranslateTranscript: (String) -> Unit,
     onSendToStudio: (String) -> Unit,
@@ -96,6 +103,14 @@ fun TranscribeScreen(
     onNotify: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredTranscripts = remember(savedTranscripts, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) savedTranscripts
+        else savedTranscripts.filter {
+            it.title.lowercase().contains(q) || it.transcriptText.lowercase().contains(q)
+        }
+    }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -190,107 +205,56 @@ fun TranscribeScreen(
                     )
                 }
 
-                AnimatedVisibility(visible = state.isRecording) {
-                    Column(modifier = Modifier.padding(top = 12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Recording microphone…",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = CoralError,
-                            )
-                            Text(
-                                text = TextAnalyzer.formatShortDuration(state.recordingElapsedMs),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = CoralError,
-                            )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NeuralVoiceRecorderConsole(
+                    isRecording = state.isRecording,
+                    telemetry = state.recordingTelemetry,
+                    liveSnrDb = state.recordingSnrDb,
+                    timelineHistory = state.recordingTimeline,
+                    elapsedMs = state.recordingElapsedMs,
+                    isAnalyzing = state.isTranscribing,
+                    recordButtonLabel = "Record Mic",
+                    stopButtonLabel = "Stop & Transcribe",
+                    targetMinSec = 1,
+                    targetMaxSec = 60,
+                    onStartRecord = {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            onStartRecording()
+                        } else {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { state.recordingAmplitude.coerceIn(0.04f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = CoralError,
-                            trackColor = CoralContainer,
+                    },
+                    onStopRecord = onStopAndTranscribe,
+                    onDiscardRecord = onDiscardRecording,
+                    errorMessage = state.errorMessage,
+                    recordTestTag = "transcribe_record_button",
+                    stopTestTag = "transcribe_stop_button",
+                )
+
+                if (!state.isRecording) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        enabled = !state.isTranscribing,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("transcribe_pick_file_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AudioFile,
+                            contentDescription = null,
+                            tint = CyanAccent,
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (state.isRecording) {
-                        Button(
-                            onClick = onStopAndTranscribe,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CoralError,
-                                contentColor = Color.White,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("transcribe_stop_button"),
-                        ) {
-                            Icon(Icons.Rounded.Stop, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop & Transcribe", maxLines = 1)
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (granted) {
-                                    onStartRecording()
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            enabled = !state.isTranscribing,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CyanAccent,
-                                contentColor = Color(0xFF04101A),
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("transcribe_record_button"),
-                        ) {
-                            Icon(Icons.Rounded.Mic, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Record Mic", maxLines = 1)
-                        }
-
-                        OutlinedButton(
-                            onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                            enabled = !state.isTranscribing,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("transcribe_pick_file_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AudioFile,
-                                contentDescription = null,
-                                tint = CyanAccent,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Import Audio", color = CyanAccent, maxLines = 1)
-                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import Audio", color = CyanAccent, maxLines = 1)
                     }
                 }
 
@@ -380,6 +344,24 @@ fun TranscribeScreen(
                                     imageVector = Icons.Rounded.ContentCopy,
                                     contentDescription = "Copy transcript",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val srt = TextAnalyzer.buildSrtFromTranscript(state.transcriptText)
+                                    ShareUtils.shareSubtitleFile(
+                                        context = context,
+                                        content = srt,
+                                        fileName = "transcript_${System.currentTimeMillis()}.srt",
+                                        mimeType = "application/x-subrip",
+                                    )
+                                },
+                                modifier = Modifier.testTag("transcribe_export_srt_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Subtitles,
+                                    contentDescription = "Export SRT subtitles",
+                                    tint = CyanAccent,
                                 )
                             }
                             IconButton(
@@ -514,6 +496,26 @@ fun TranscribeScreen(
             }
         }
 
+        if (savedTranscripts.isNotEmpty()) {
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search saved transcripts…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("transcribe_search_input"),
+                )
+            }
+        }
+
         if (savedTranscripts.isEmpty()) {
             item {
                 EmptyStudioPlaceholder(
@@ -521,8 +523,16 @@ fun TranscribeScreen(
                     subtitle = "Finished transcriptions sync automatically to your Google account in Firestore.",
                 )
             }
+        } else if (filteredTranscripts.isEmpty()) {
+            item {
+                Text(
+                    text = "No transcripts match \"$searchQuery\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
-            items(savedTranscripts, key = { it.id }) { item ->
+            items(filteredTranscripts, key = { it.id }) { item ->
                 StudioCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -543,6 +553,24 @@ fun TranscribeScreen(
                             )
                         }
                         Row {
+                            IconButton(
+                                onClick = {
+                                    val srt = TextAnalyzer.buildSrtFromTranscript(item.transcriptText)
+                                    ShareUtils.shareSubtitleFile(
+                                        context = context,
+                                        content = srt,
+                                        fileName = "transcript_${item.id}.srt",
+                                        mimeType = "application/x-subrip",
+                                    )
+                                },
+                                modifier = Modifier.testTag("saved_transcript_srt_${item.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Subtitles,
+                                    contentDescription = "Export saved transcript as SRT",
+                                    tint = CyanAccent,
+                                )
+                            }
                             IconButton(
                                 onClick = { onSendToStudio(item.transcriptText) },
                                 modifier = Modifier.testTag("saved_transcript_use_${item.id}"),

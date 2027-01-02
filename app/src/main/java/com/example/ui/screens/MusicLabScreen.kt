@@ -28,10 +28,14 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +84,8 @@ fun MusicLabScreen(
     onSelectReferenceAudio: (Uri) -> Unit,
     onClearReferenceAudio: () -> Unit,
     onGenerateMusic: () -> Unit,
+    onSendToScenesMp4: () -> Unit = {},
+    onLoadSavedPrompt: (MusicTrackRecord) -> Unit = {},
     onTogglePlay: (String) -> Unit,
     onSeek: (Float, String) -> Unit,
     onDeleteTrack: (String) -> Unit,
@@ -170,6 +176,30 @@ fun MusicLabScreen(
                         .fillMaxWidth()
                         .testTag("music_prompt_input"),
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val moodPresets = listOf(
+                        "Lo-Fi Chill" to "Relaxed lo-fi hip-hop beat with soft Rhodes piano, warm tape hiss, and gentle rain",
+                        "Cinematic" to "Emotional cinematic orchestral underscore with swelling strings, subtle piano, and wide reverb",
+                        "Podcast Bed" to "Clean upbeat modern acoustic podcast intro loop with soft marimba and light percussion",
+                        "Thriller" to "Tense atmospheric dark thriller drone with pulsing sub bass and metallic shimmer",
+                        "Bengali Folk" to "Warm acoustic Bengali folk fusion with bamboo flute, gentle dotara melody, and soft tabla groove",
+                    )
+                    moodPresets.forEach { (label, presetPrompt) ->
+                        AssistChip(
+                            onClick = { onPromptChange(presetPrompt) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("music_mood_${label.lowercase().replace(" ", "_").replace("-", "_")}"),
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -329,25 +359,44 @@ fun MusicLabScreen(
 
         state.lastGeneratedAsset?.let { asset ->
             item {
-                AudioPlayerCard(
-                    title = "Generated · ${asset.modelId}",
-                    subtitle = asset.textNotes.ifBlank { asset.mimeType },
-                    audioPath = asset.file.absolutePath,
-                    durationMs = state.lastGeneratedDurationMs,
-                    peaks = state.lastGeneratedPeaks,
-                    mixStats = null,
-                    playback = playback,
-                    onTogglePlay = onTogglePlay,
-                    onSeek = onSeek,
-                    onShareWav = {
-                        ShareUtils.shareAudioFile(
-                            context = context,
-                            audioPath = asset.file.absolutePath,
-                            title = "Music Track (${asset.modelId})",
-                            mimeType = asset.mimeType,
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AudioPlayerCard(
+                        title = "Generated · ${asset.modelId}",
+                        subtitle = asset.textNotes.ifBlank { asset.mimeType },
+                        audioPath = asset.file.absolutePath,
+                        durationMs = state.lastGeneratedDurationMs,
+                        peaks = state.lastGeneratedPeaks,
+                        mixStats = null,
+                        playback = playback,
+                        onTogglePlay = onTogglePlay,
+                        onSeek = onSeek,
+                        onShareWav = {
+                            ShareUtils.shareAudioFile(
+                                context = context,
+                                audioPath = asset.file.absolutePath,
+                                title = "Music Track (${asset.modelId})",
+                                mimeType = asset.mimeType,
+                            )
+                        },
+                    )
+                    FilledTonalButton(
+                        onClick = onSendToScenesMp4,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("music_send_to_scenes_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MovieCreation,
+                            contentDescription = "Use music in Scenes MP4",
+                            tint = CyanAccent,
+                            modifier = Modifier.size(18.dp),
                         )
-                    },
-                )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Use Track in Scenes MP4", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 
@@ -398,15 +447,27 @@ fun MusicLabScreen(
                                 color = VioletAccent,
                             )
                         }
-                        IconButton(
-                            onClick = { onDeleteTrack(track.id) },
-                            modifier = Modifier.testTag("saved_music_delete_${track.id}"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete music track",
-                                tint = CoralError,
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onLoadSavedPrompt(track) },
+                                modifier = Modifier.testTag("saved_music_reload_${track.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Replay,
+                                    contentDescription = "Reload prompt into editor",
+                                    tint = CyanAccent,
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteTrack(track.id) },
+                                modifier = Modifier.testTag("saved_music_delete_${track.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete music track",
+                                    tint = CoralError,
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))

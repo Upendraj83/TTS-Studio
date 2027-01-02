@@ -1,11 +1,13 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,22 +28,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,7 +89,7 @@ import com.example.ui.components.AudioPlayerCard
 import com.example.ui.components.EmbeddingRadarCanvas
 import com.example.ui.components.EmbeddingSpectrumCanvas
 import com.example.ui.components.EmptyStudioPlaceholder
-import com.example.ui.components.LiveRecordingMeterCanvas
+import com.example.ui.components.NeuralVoiceRecorderConsole
 import com.example.ui.components.StudioCard
 import com.example.ui.components.VoiceBadgePill
 import com.example.ui.components.profileAccentColor
@@ -112,12 +116,16 @@ fun VoiceEmbeddingScreen(
     activeAuditionKey: String?,
     onStartRecording: () -> Unit,
     onStopAndAnalyze: () -> Unit,
+    onDiscardRecording: () -> Unit = {},
     onImportSampleUri: (Uri) -> Unit,
     onAnalyzeWithAi: () -> Unit,
     onSaveEmbedding: (String) -> Unit,
     onSelectSavedEmbedding: (VoiceEmbeddingProfile) -> Unit,
     onToggleCompareEmbedding: (String) -> Unit,
     onDeleteSavedEmbedding: (String) -> Unit,
+    onRenameSavedEmbedding: (String, String) -> Unit = { _, _ -> },
+    onExportAllEmbeddings: (List<VoiceEmbeddingProfile>, String) -> Unit = { _, _ -> },
+    onImportEmbeddingsUri: (Uri) -> Unit = {},
     onApplyToStudio: (VoiceEmbeddingProfile, Boolean) -> Unit,
     onPreviewMatchedProfile: (NeuralVoiceProfile) -> Unit,
     onStopAudition: () -> Unit,
@@ -132,6 +140,14 @@ fun VoiceEmbeddingScreen(
     var chartMode by rememberSaveable { mutableStateOf(EmbeddingChartMode.SPECTRUM) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var saveLabelText by remember { mutableStateOf("") }
+    var renamingEmbedding by remember { mutableStateOf<VoiceEmbeddingProfile?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    val jsonImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) onImportEmbeddingsUri(uri)
+    }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -208,6 +224,52 @@ fun VoiceEmbeddingScreen(
         )
     }
 
+    renamingEmbedding?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renamingEmbedding = null },
+            title = { Text("Rename Voice Embedding") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Profile name") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AmberWarning,
+                        focusedLabelColor = AmberWarning,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("embedding_rename_input"),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = renameText.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onRenameSavedEmbedding(target.id, trimmed)
+                        }
+                        renamingEmbedding = null
+                    },
+                    enabled = renameText.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AmberWarning,
+                        contentColor = Color(0xFF1A1200),
+                    ),
+                    modifier = Modifier.testTag("embedding_rename_confirm_button"),
+                ) {
+                    Text("Rename", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingEmbedding = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -255,113 +317,54 @@ fun VoiceEmbeddingScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                LiveRecordingMeterCanvas(
-                    amplitude = state.recordingAmplitude,
+                NeuralVoiceRecorderConsole(
                     isRecording = state.isRecording,
+                    telemetry = state.recordingTelemetry,
+                    liveSnrDb = state.recordingSnrDb,
+                    timelineHistory = state.recordingTimeline,
+                    elapsedMs = state.recordingElapsedMs,
+                    isAnalyzing = state.isAnalyzing,
+                    recordButtonLabel = "Record Sample",
+                    stopButtonLabel = "Stop & Analyze",
+                    targetMinSec = 3,
+                    targetMaxSec = 15,
+                    onStartRecord = {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            onStartRecording()
+                        } else {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    onStopRecord = onStopAndAnalyze,
+                    onDiscardRecord = onDiscardRecording,
+                    errorMessage = state.errorMessage,
+                    recordTestTag = "embedding_record_button",
+                    stopTestTag = "embedding_stop_button",
                 )
 
-                AnimatedVisibility(visible = state.isRecording) {
-                    Row(
+                if (!state.isRecording) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        enabled = !state.isAnalyzing,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.5f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .height(48.dp)
+                            .testTag("embedding_import_button"),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(CoralError),
-                            )
-                            Text(
-                                text = "Capturing sample… speak clearly",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CoralError,
-                            )
-                        }
-                        Text(
-                            text = TextAnalyzer.formatShortDuration(state.recordingElapsedMs),
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
-                            color = CoralError,
+                        Icon(
+                            imageVector = Icons.Rounded.AudioFile,
+                            contentDescription = null,
+                            tint = AmberWarning,
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (state.isRecording) {
-                        Button(
-                            onClick = onStopAndAnalyze,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CoralError,
-                                contentColor = Color.White,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("embedding_stop_button"),
-                        ) {
-                            Icon(Icons.Rounded.Stop, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop & Analyze", maxLines = 1, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (granted) {
-                                    onStartRecording()
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            enabled = !state.isAnalyzing,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AmberWarning,
-                                contentColor = Color(0xFF1A1200),
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("embedding_record_button"),
-                        ) {
-                            Icon(Icons.Rounded.Mic, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Record Sample", maxLines = 1, fontWeight = FontWeight.Bold)
-                        }
-
-                        OutlinedButton(
-                            onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                            enabled = !state.isAnalyzing,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("embedding_import_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AudioFile,
-                                contentDescription = null,
-                                tint = AmberWarning,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Import Clip", color = AmberWarning, maxLines = 1)
-                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import Audio Clip", color = AmberWarning, maxLines = 1)
                     }
                 }
 
@@ -645,6 +648,62 @@ fun VoiceEmbeddingScreen(
                             Text("Use Tuning", maxLines = 1, fontWeight = FontWeight.Bold)
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val report = buildString {
+                                    append("Voice Fingerprint: ").append(current.label).append('\n')
+                                    append("Avg Pitch: ").append(pitchLabel).append(" (Range: ").append(rangeLabel).append(" Hz)\n")
+                                    append("Spectral Centroid: ").append(current.spectralCentroidHz.roundToInt()).append(" Hz\n")
+                                    append("Speech Ratio: ").append((current.voicedRatio * 100f).roundToInt()).append("%\n")
+                                    append("RMS Level: ").append(current.rmsDbfs.roundToInt()).append(" dBFS\n")
+                                    append("Quality Score: ").append(current.qualityScore).append("/100")
+                                    current.aiInsight?.let { ai ->
+                                        append("\n\nAI Insight (").append(ai.modelId).append("):\n").append(ai.summary)
+                                    }
+                                }
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Voice Acoustic Report", report))
+                                onNotify("Copied acoustic fingerprint report")
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("embedding_copy_report_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Copy Report", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val json = VoiceSampleAnalyzer.serializeProfiles(listOf(current))
+                                val slug = current.label.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "voice_fingerprint" }
+                                ShareUtils.shareSubtitleFile(
+                                    context = context,
+                                    content = json,
+                                    fileName = "${slug}.json",
+                                    mimeType = "application/json",
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("embedding_export_json_button"),
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Export JSON", maxLines = 1)
+                        }
+                    }
                 }
             }
 
@@ -867,22 +926,58 @@ fun VoiceEmbeddingScreen(
 
         // Saved Custom Voice Embeddings Library
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 6.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Fingerprint,
-                    contentDescription = null,
-                    tint = AmberWarning,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = "Saved Voice Embeddings (${savedEmbeddings.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Fingerprint,
+                        contentDescription = null,
+                        tint = AmberWarning,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Saved Voice Embeddings (${savedEmbeddings.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { jsonImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("embedding_import_library_json_button"),
+                    ) {
+                        Icon(Icons.Rounded.UploadFile, contentDescription = null, tint = MintAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import JSON", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { onExportAllEmbeddings(savedEmbeddings, "voice_embeddings_library") },
+                        enabled = savedEmbeddings.isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("embedding_export_all_json_button"),
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export All", maxLines = 1)
+                    }
+                }
             }
         }
 
@@ -947,6 +1042,20 @@ fun VoiceEmbeddingScreen(
                                     tint = if (isCompared) MintAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                        IconButton(
+                            onClick = {
+                                renameText = saved.label
+                                renamingEmbedding = saved
+                            },
+                            modifier = Modifier.testTag("embedding_rename_${saved.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Rename ${saved.label}",
+                                tint = AmberWarning,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                         IconButton(
                             onClick = { onApplyToStudio(saved, saved.aiInsight != null) },

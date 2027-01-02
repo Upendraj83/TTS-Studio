@@ -117,5 +117,70 @@ object DialogueTemplates {
                 DialogueTemplateTurn("Noah", "Quietly now. We leave through the library before the storm breaks.", LineEmotion.SADNESS, 400),
             ),
         ),
+        DialogueStarterTemplate(
+            id = "bd_ai_drama",
+            label = "BD AI Drama",
+            speakerProfileIds = mapOf(
+                "Farhana" to "farhana_kabir",
+                "Rafiq" to "rafiq_hasan",
+                "Kamrul" to "kamrul_islam",
+            ),
+            turns = listOf(
+                DialogueTemplateTurn("Rafiq", "রাত তখন প্রায় বারোটা। পুরনো বাড়ির চিলেকোঠায় জ্বলছিল একটিমাত্র নিভু নিভু আলো।", LineEmotion.SUSPENSE, 440),
+                DialogueTemplateTurn("Farhana", "তুমি এতদিন পর কেন ফিরে এলে? সব কিছু শেষ হয়ে যাওয়ার পর আর কী বাকি আছে?", LineEmotion.HEARTBREAK, 420),
+                DialogueTemplateTurn("Kamrul", "সব শেষ হয়নি ফারহানা। আসল সত্যিটা এখনো এই ঘরের অন্ধকারেই লুকিয়ে আছে।", LineEmotion.SUSPENSE, 440),
+                DialogueTemplateTurn("Farhana", "না! আর একটা মিথ্যা কথাও আমি শুনব না—এখনই বেরিয়ে যাও!", LineEmotion.SHOUT, 420),
+                DialogueTemplateTurn("Rafiq", "কিন্তু কেউ জানত না, সেই রাতেই শুরু হবে সবচেয়ে বড় ঝড়।", LineEmotion.FEAR, 480),
+            ),
+        ),
+        DialogueStarterTemplate(
+            id = "en_ai_thriller",
+            label = "EN Thriller Drama",
+            speakerProfileIds = mapOf(
+                "Victoria" to "victoria_kane",
+                "Damian" to "damian_cole",
+                "Adrian" to "adrian_mercer",
+            ),
+            turns = listOf(
+                DialogueTemplateTurn("Victoria", "Don't move a muscle. You know exactly what happened at the harbor last night.", LineEmotion.SUSPENSE, 440),
+                DialogueTemplateTurn("Damian", "Careful, Victoria. Accusations echo far louder than truth inside an empty room.", LineEmotion.WHISPER, 420),
+                DialogueTemplateTurn("Adrian", "Enough games! Hand over the recorder before the whole city pays for your silence!", LineEmotion.HEROIC, 420),
+                DialogueTemplateTurn("Victoria", "It is already gone, Adrian. We trusted the wrong voice from the very beginning.", LineEmotion.HEARTBREAK, 460),
+            ),
+        ),
+        DialogueStarterTemplate(
+            id = "bd_village_family",
+            label = "গ্রামবাংলার পরিবার",
+            speakerProfileIds = mapOf(
+                "দাদা" to "bd_dada",
+                "দাদি" to "bd_dadi",
+                "মা" to "bd_ma",
+                "আরিয়ান" to "bd_chele",
+                "মীম" to "bd_meye",
+            ),
+            turns = listOf(
+                DialogueTemplateTurn("দাদা", "সকাল হয়ে গেছে রে! দেখো, নদীর পাড় থেকে কেমন ঠান্ডা বাতাস আসছে আর পাখি ডাকছে।", LineEmotion.NEUTRAL, 420),
+                DialogueTemplateTurn("আরিয়ান", "দাদা, আমি কি আজ ঘুড়ি নিয়ে খেলার মাঠে যেতে পারি? পড়া শেষ করেই যাব!", LineEmotion.JOY, 360),
+                DialogueTemplateTurn("মা", "আগে গরম পিঠা আর দুধ খেয়ে নে বাবা, তারপর দাদার সঙ্গে বেরোবি।", LineEmotion.NEUTRAL, 380),
+                DialogueTemplateTurn("মীম", "দাদি, আজ বিকেলে স্কুল থেকে ফিরে আমরা উঠোনে বসে তোমার রূপকথার গল্প শুনব!", LineEmotion.JOY, 380),
+                DialogueTemplateTurn("দাদি", "আচ্ছা আমার সোনা মেয়ে, তোর জন্য আজ রাজপুত্র আর মায়াবী নদীর গল্প শোনাব।", LineEmotion.NEUTRAL, 440),
+            ),
+        ),
+        DialogueStarterTemplate(
+            id = "bd_city_family",
+            label = "শহরের পরিবার",
+            speakerProfileIds = mapOf(
+                "বাবা" to "bd_baba",
+                "মা" to "bd_ma",
+                "ভাই" to "bd_bhai",
+                "বোন" to "bd_bon",
+            ),
+            turns = listOf(
+                DialogueTemplateTurn("মা", "সবাই টেবিলে আসো, চা আর নাস্তা ঠান্ডা হয়ে যাচ্ছে! আজকে কিন্তু রাস্তায় অনেক জ্যাম।", LineEmotion.NEUTRAL, 360),
+                DialogueTemplateTurn("ভাই", "আসছি মা! রিকশা না পেলে আজকে বাসে করে কলেজে যেতে হবে, দেরি হয়ে যাচ্ছে।", LineEmotion.NEUTRAL, 360),
+                DialogueTemplateTurn("বোন", "ভাইয়া, আমাকেও কলেজ গেট পর্যন্ত নামিয়ে দিস না! প্রথম ক্লাসটাই মিস হবে।", LineEmotion.JOY, 350),
+                DialogueTemplateTurn("বাবা", "তাড়াহুড়ো করো না, হাতে সময় নিয়ে বেরোও। আর রাস্তা পার হওয়ার সময় সাবধান থাকবে।", LineEmotion.NEUTRAL, 420),
+            ),
+        ),
     )
 }
